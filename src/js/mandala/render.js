@@ -1,0 +1,102 @@
+/* 曼荼羅背景 — 描画(GPUで絵を描く小さなプログラム)
+   docs/mandala/mandala-prototype.html (v2.4) からの移植。数式と動きは試作のまま(変えるときは試作と見比べること)。
+   調整用の数値は config.js にある。 */
+(function(){
+var M=window.OGSMandala=window.OGSMandala||{};
+/* gl を受け取り、描画の準備をして、値の渡し口(U)を返す。準備できなければ null */
+M.createRenderer=function(gl){
+/* ===== 描画 =====
+   曼荼羅は一つずつ「輪の形の領域」を持つ。An[i]=(内側の半径, 外側の半径)。
+   生きている間は円盤(内側なし)として漂い、結末では同じ中心に並ぶ同心の帯になって一つの曼荼羅を組む。
+   M1[i]=(花弁の数, 輪の密度, 花弁の尖り, らせんの傾き)  M2[i]=(色相, 輪ごとの色相の進み, 差し色までの色相差, 彩度)
+   M3[i]=(珠の有無, 内花弁の比率, 未使用, 輪の位相)  Bm[i]=鼓動  Rp=回転の位相  O=花弁の開き  Pt=一点の光  Ac=中心の光の量 */
+var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n'+
+'uniform vec2 R;uniform float Z;uniform float T;uniform float B;uniform float P;uniform float W;uniform float L;uniform float Rp;uniform float O;uniform float Fs;uniform float Fv;uniform vec3 Bg;uniform vec3 Ca[12];uniform vec3 Cb[12];uniform vec3 Cc[12];uniform float Pt;uniform float Ac;uniform float Md;uniform vec2 Bw;uniform vec2 Gd;uniform vec4 Sk;uniform float As;uniform float Ey;uniform float Sb;uniform float Dz[12];uniform float Rr[12];uniform float Pr[12];uniform float Av[12];uniform float Sv;uniform float Fn;uniform vec4 Wp[12];uniform vec3 Q[9];uniform vec3 Qs;'+
+'uniform vec2 C[12];uniform vec2 An[12];uniform float A[12];uniform float G[12];uniform float H[12];uniform float Bm[12];uniform vec4 M1[12];uniform vec4 M2[12];uniform vec4 M3[12];uniform float Pf[12];'+
+'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
+/* 星: 三つの層が違う速さで流れる。遠い星は小さく暗くゆっくり、近い星は大きく明るく速い。層ごとに少し違う速さで動くので奥行きが出る。
+   sc=格子の細かさ th=星になる割合 sp=流れる速さ(画面の高さ/秒)。3D表示では、遠い層ほど奥へ寄せる */
+/* 星: 四つの層。Sk=(視点の横位置, 縦位置, 奥行きの位相, またたきの時計)。
+   視点が横や縦へ動くと、近い星ほど速く流れる。奥行きの位相が進むと、星が奥から手前へ(逆なら手前から奥へ)通り過ぎる。
+   星の位置は升目の中で大きくずらし、乱数も縦横に筋の出ないものを使う */
+'float h2(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}'+
+'vec3 star(vec2 q,float k,float px,float ey){float f=fract(Sk.z+k*.25),zs=.42*exp2(f*2.5);q.x-=ey*mix(.55,.15,f);vec2 g=(q/zs+Sk.xy)*56.+k*37.3;vec2 id=floor(g),fp=fract(g)-.5;float hv=h2(id);if(hv<.93)return vec3(0.);'+
+'vec2 o=(vec2(h2(id+19.7),h2(id+71.3))-.5)*.72;float rd=clamp(1.3*56.*px/zs,.1,.14),d=length(fp-o);float tw=.7+.3*sin(Sk.w*(.5+h2(id+5.1)*1.6)+hv*670.);'+
+'float kk=smoothstep(rd,0.,d)*tw*(.4+.6*h2(id+3.1))*smoothstep(0.,.14,f)*smoothstep(1.,.8,f)*mix(.5,1.45,f);return mix(vec3(.72,.82,1.),vec3(1.,.9,.74),h2(id+11.7))*kk;}'+
+'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}'+
+'float hgt(vec2 p){float hh=0.;'+
+'for(int i=0;i<12;i++){if(A[i]<.05)continue;vec2 an=An[i];float d=length(p-C[i]);if(d>=an.y)continue;float fi=float(i);float dz=Dz[i]*A[i];'+
+'if(an.x<0.){float t=d/max(an.y,.02);hh+=dz*.75*(1.-t*t);}else{hh+=dz*.07;if(d<an.x)continue;}'+
+'float u=log(max(d,1e-4))*M1[i].y-Z*(.8+.07*fi)-M3[i].w;float f=fract(u);hh+=.5*f*(1.-f)*A[i]*min(1.,M3[i].z*4.);}'+
+'return clamp(hh,-1.3,1.7);}'+
+'void main(){vec2 fc=gl_FragCoord.xy;vec2 V=R;float ey=Ey;if(Sb>.5){V.x=R.x*.5;if(fc.x>=V.x){fc.x-=V.x;}else{ey=-Ey;}}'+
+'vec2 p=(fc-.5*V)/min(V.x,V.y);vec2 ps=p;float shd=1.;if(ey!=0.){shd=1.+clamp((hgt(p+vec2(-.006,.006))-hgt(p+vec2(.006,-.006)))*1.5,-.3,.3);p.x+=ey*(hgt(p)-.3);}p*=1.-.025*B;float r0=length(p);'+
+/* 大波: 中心から外へ進む一つの大きなうねり。通る所の模様を外へ押し出す */
+'float bwd=r0-Bw.x;float bwv=Bw.y*exp(-bwd*bwd*30.);p*=1.-.2*bwv;'+
+'vec2 p0=p;'+
+'for(int j=0;j<9;j++){vec3 qq=Q[j];if(qq.z<.01)continue;vec2 dq=p-qq.xy;float tw=W*1.6*qq.z*exp(-length(dq)*Qs.x);float cs=cos(tw),sn=sin(tw);p=qq.xy+vec2(dq.x*cs-dq.y*sn,dq.x*sn+dq.y*cs);}'+
+'vec3 acc=vec3(0.);float ws=0.;float ln=0.;float wl=0.;float cov=0.;float rim=0.;float wr=P*.75;float w0=exp(-P*2.5);float lf=0.;float wg=step(1e-4,Bw.y);'+
+'for(int i=0;i<12;i++){float al=A[i];if(al<.003)continue;float fi=float(i);vec4 m1=M1[i];vec4 m2=M2[i];vec4 m3=M3[i];vec2 an=An[i];'+
+'vec2 q=p-C[i];vec4 wp=Wp[i];'+
+/* 有機的な場面: 座標そのものをゆがめる。x=流体と煙のうねり, y=植物のつるのしなり, z=炎のゆらぎ, w=輪郭のにじみ */
+'if(wp.x>.002){vec2 s1=q*3.2+fi*7.;q+=wp.x*(vec2(n(s1+vec2(0.,T*.25)),n(s1+vec2(31.7,-T*.22)))-.5+.5*(vec2(n(s1*2.1+T*.3),n(s1*2.1+vec2(9.,-T*.3)))-.5));}'+
+'if(wp.z>.002){float fy=max(q.y+.25,0.);q.x+=wp.z*(n(vec2(q.x*6.+fi,q.y*4.-T*1.9))-.5)*(.5+3.*fy);q.y-=wp.z*.5*fy*n(vec2(q.x*4.,T*1.3+fi));}'+
+'float rc=length(q)+1e-4;float a=atan(q.y,q.x);'+
+'a+=wp.y*(sin(log(rc)*4.-T*1.2+fi)+.5*sin(log(rc)*9.+T*.8+fi*2.));'+
+'float sg=mod(fi,2.)*2.-1.;float N=m1.x;float b=Bm[i];'+
+'float s=6.2832/G[i];float d=rc*cos(mod(a+Pr[i],s)-.5*s)*1.14;float r=mix(rc,d,H[i]);'+
+'float rb=r*(1.-.05*b);'+
+'float cv=smoothstep(an.x-.004,an.x+.004,rb)*(1.-smoothstep(an.y-.004-wp.w*.14,an.y+.004,rb));'+
+'rim+=(1.-smoothstep(.0008,.003,abs(rb-an.y)))*al*smoothstep(.01,.05,an.y);'+
+'if(cv<.002)continue;'+
+'float wv=w0*exp(-pow((r-wr)*8.,2.));'+
+'float rr=r*(1.-.09*b)-.035*wv-.008*b*sin(a*N+T*3.)*smoothstep(0.,.12,r)*(1.-H[i]*.7);rr=max(rr,1e-4);'+
+'float u=log(rr)*m1.y-Z*(.8+.07*fi)-m3.w;float ring=floor(u);float f=fract(u);'+
+'float v=(a+Rr[i]*(mod(ring,2.)*2.-1.)+W*.5*log(rr))/6.2832*N+m1.w*u+Av[i];'+
+/* 花弁の型 Pf: 0=尖った花弁(これまでの形) 1=丸い花弁(うろこ・蓮) 2=波(ゆるやかにうねる帯) 3=角(凸凹の歯)。間の値は二つの型を混ぜる(型が変わる時もなめらか) */
+'float tri=1.-abs(fract(v)-.5)*2.;float pf=Pf[i];float e=pow(tri,m1.z)*max(0.,1.-pf);'+
+'if(pf>.001){e+=pow(sqrt(max(0.,1.-(1.-tri)*(1.-tri))),.6+.4*m1.z)*max(0.,1.-abs(pf-1.))+(.3+.34*(.5+.5*cos((fract(v)-.5)*6.2832)))*max(0.,1.-abs(pf-2.))+smoothstep(.44,.56,tri)*.92*max(0.,1.-abs(pf-3.));}'+
+'float d1=e*(.85+.4*O)-f+.12;float pe=.025+wp.w*.3;float pet=smoothstep(0.,pe,d1);float inn=smoothstep(0.,pe,e*m3.y-f+.02);'+
+'float ol=(1.-smoothstep(.012,.04,abs(d1)))*(1.-min(1.,wp.w*3.));'+
+'float dt=smoothstep(.18,.15,length(vec2((fract(v+.5)-.5)*1.2,(f-.58)*1.6)))*m3.x;'+
+'float alt=mod(ring,2.);vec3 ka=Ca[i];vec3 kb=Cb[i];vec3 c1=mix(ka,kb,alt);vec3 c2=mix(kb,ka,alt);'+
+'float sh=.84+.16*sin(ring*2.4+fi);'+
+'vec3 ink=vec3(.02,.02,.045);'+
+/* 塗りは一色とは限らない。m2.x=根元から先へ色が移る, m2.y=花弁の芯が明るく縁が暗い, m2.z=中心が明るく外へ沈む */
+'vec3 cf=mix(c1,mix(c1,c2,clamp(f*1.15,0.,1.)),m2.x)*sh;cf*=mix(1.,.5+.75*e,m2.y);'+
+'vec3 c=mix(c2*.22+ink,cf,pet);c=mix(c,Cc[i],inn);c=mix(c,vec3(.93,.85,.62),dt);c=mix(c,ink,ol*.9);'+
+'c*=mix(1.,1.2-.7*clamp(rb/max(an.y,.05),0.,1.),m2.z)*m2.w;'+
+'float w0i=(exp(-r*r*3.)+.02)*cv*al*m3.z;float w=w0i*w0i*36.;acc+=c*w;ws+=w;wl+=w0i;cov+=cv*al;'+
+'ln+=w0i*((1.-smoothstep(0.,.045,min(f,1.-f)))+wv*.9*(1.-wg));lf+=w0i*wv*wg;}'+
+'vec3 gold=vec3(.86,.72,.42);'+
+'vec3 col=acc/max(ws,1e-6);col=mix(col,gold,min(ln/max(wl,1e-4)*1.5,1.)*L);col*=1.+1.1*min(lf/max(wl,1e-4),1.);'+
+/* 余白: 渦の中心へ向かう細い輪と放射の線。流れと一緒に動くので、吸い込みと湧き出しが闇の中でも見える */
+'float dm=9.;vec2 dv=p;for(int j=0;j<9;j++){vec3 qq=Q[j];if(qq.z<.3)continue;vec2 ev=p-qq.xy;float le=length(ev);if(le<dm){dm=le;dv=ev;}}'+
+'float fu=fract(log(dm+.002)*2.6-Z*.9);float fl=1.-smoothstep(0.,.058,min(fu,1.-fu));'+
+'float fa=fract(atan(dv.x,dv.y)/6.2832*Fs);float fsp=1.-smoothstep(0.,.03,min(fa,1.-fa));'+
+'vec3 bg=Bg*(.45+.75*exp(-dm*3.5))+gold*(fl*.075+fsp*.035)*smoothstep(0.,.05,dm);'+
+'float spx=1./min(V.x,V.y);bg+=star(ps,0.,spx,ey)+star(ps,1.,spx,ey)+star(ps,2.,spx,ey)+star(ps,3.,spx,ey);bg*=Fv;'+
+'col=mix(bg,col,min(cov,1.)*Md);'+
+'col=mix(col,gold,min(rim,1.)*.38*Md);float gd=Gd.x*smoothstep(Gd.y+.05,Gd.y-.16,r0)*smoothstep(0.,.3,Md);float gly=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(1.,.8,.42)*(.2*min(gly*12.,1.)+1.55*gly),gd*.86);col+=(col*.45+vec3(1.,.84,.5)*.5)*bwv*Md;'+
+'col*=.975+.04*n(p*64.+T*.05);'+   /* 絵の具のざらつき。以前は .95+.08・粗さ38 で、淡い色の上にまだらな斑点として見えたので、半分に弱めて細かくした */
+
+/* 渦の中心の暗がりと明かり。cvm=その場所を曼荼羅が覆っている度合い。覆われた所では暗がりをほぼ消し(画面いっぱいの曼荼羅の上で目立つため)、明かりは宇宙(余白)でだけはっきり灯す */
+'float cvm=min(cov,1.)*Md;float hole=max(0.,-W)*mix(.3,.05,cvm);float hl=1.;vec3 glw=vec3(0.);float gk=mix(.2,.07,cvm);'+
+'for(int j=0;j<9;j++){vec3 qq=Q[j];if(qq.z<.01)continue;float dd=length(p0-qq.xy);hl*=mix(1.,smoothstep(0.,Qs.y,dd),hole*qq.z);'+
+'glw+=qq.z*(vec3(1.,.9,.7)*(max(0.,W)*gk+B*.06*(1.-.75*wg))*Ac*exp(-dd*dd*Qs.z)+vec3(1.,.93,.78)*Pt*(exp(-dd*dd*2600.)*1.3+exp(-dd*dd*Qs.z*4.)*.22));}'+
+'col*=hl;col+=glw;'+
+'float lm=dot(col,vec3(.3,.59,.11));col=mix(vec3(lm),col,Sv);col*=.94+.1*(Sv-1.);'+
+'col+=gold*Fn*(.16*exp(-pow((r0-.474)*42.,2.))+.05*exp(-pow((r0-.474)*9.,2.)));'+
+'float rv=length(vec2(p.x/As,p.y));col*=(1.-.3*rv*rv*2.)*.94*shd;'+
+'gl_FragColor=vec4(col,1.);}';
+function sh(t,s){var x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x;}
+var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;
+gl.useProgram(pr);
+var bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+var lp=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
+var U={};['R','Z','T','B','P','W','L','Rp','O','Fs','Fv','Bg','Ca','Cb','Cc','Pt','Ac','Md','Bw','Gd','Sk','As','Ey','Sb','Dz','Rr','Pr','Av','Sv','Fn','Wp','Q','Qs','C','An','A','G','H','Bm','Pf','M1','M2','M3'].forEach(function(k){U[k]=gl.getUniformLocation(pr,k);});
+return {U:U};
+};
+})();

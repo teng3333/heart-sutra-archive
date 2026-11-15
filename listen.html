@@ -35,6 +35,15 @@
 <!-- 聞き流しの画面。生きた背景アートを全画面で使い、音のエネルギーで呼吸させる -->
 <script>window.OGS_ART_FULLSCREEN = true;</script>
 <script src="src/js/living-bg.js?v=38" defer></script>
+<!-- 曼荼羅背景(切り替え式・初期値は既存の背景)。要件は docs/mandala/requirements.md -->
+<script src="src/js/mandala/config.js?v=14" defer></script>
+<script src="src/js/mandala/render.js?v=14" defer></script>
+<script src="src/js/mandala/glyph.js?v=14" defer></script>
+<script src="src/js/mandala/analysis.js?v=14" defer></script>
+<script src="src/js/mandala/voice.js?v=14" defer></script>
+<script src="src/js/mandala/cues.js?v=14" defer></script>
+<script src="src/js/mandala/story.js?v=14" defer></script>
+<script src="src/js/mandala/index.js?v=14" defer></script>
 <style>
   :root{
     --ai:#131a26; --ai-deep:#0d1220; --washi:#d9c49a; --washi-hi:#e9dcba;
@@ -405,6 +414,8 @@
         <button type="button" id="btnGate">Gate</button>
         <!-- いま鳴っている世界を、そのまま正方形の画像にして持ち帰る(2026-09-18 高尾さん指示) -->
         <button type="button" id="btnShot" aria-label="この画面を画像として保存する">Save image</button>
+        <!-- 背景の切り替え(既存の背景／曼荼羅)。動きは src/js/mandala/index.js -->
+        <button type="button" id="btnMandala" aria-pressed="false" aria-label="背景を曼荼羅に切り替える">Mandala</button>
         <button type="button" id="btnShare" aria-label="この画面の画像をSNSへ出す">Share</button>
       </div>
     </div>
@@ -1754,6 +1765,9 @@
 
   function render(t){
     current = t;
+    /* 曼荼羅背景へ曲を渡す(無から始め直す)。ここは暗転の幕が下りている間に呼ばれる。
+       曼荼羅の側で何が起きても、曲の表示は続ける */
+    try { if (window.__ogsMandala) window.__ogsMandala.setTrack(t); } catch (e) {}
     awardFor(t);
     rotReset();
     beastVeilFor(t);
@@ -2356,6 +2370,13 @@
   var FONT_JA = '"Shippori Mincho","Hiragino Mincho ProN",serif';
   var FONT_EN = '"Cormorant Garamond",Georgia,serif';
 
+  /* 曼荼羅背景(src/js/mandala/)が入か。入の間は、画像と動画に、曼荼羅の画面だけを写す。
+     隠してある既存の背景・波・金箔・幻獣は重ねない(docs/mandala/requirements.md 4.5)。
+     切の間は、どの分かれ道も通らず、これまでと同じ道を通る */
+  function mandalaOn(){
+    try { return !!(window.__ogsMandala && window.__ogsMandala.on); } catch (e) { return false; }
+  }
+
   function buildShot(opt){
     var bright = !!(opt && opt.bright);   // 動画の表紙用。背景と差し色を明るくする
     var out = document.createElement('canvas');
@@ -2367,6 +2388,11 @@
     c.fillStyle = '#04060b';
     c.fillRect(0, 0, SHOT, SHOT);
 
+    var mOn = mandalaOn();
+    if (mOn){
+      /* 曼荼羅の間: 曼荼羅の画面だけを写す。完成した後(大波の前)は正面を向いた完成の姿、それ以外はその時の姿 */
+      try { window.__ogsMandala.paintShot(c, SHOT); } catch (e) {}
+    } else {
     // ② 背景の絵。画面と同じ濃さ(0.80)で重ねる
     var bg = document.getElementById('living-bg');
     if (bg && bg.width){
@@ -2396,6 +2422,8 @@
       c.drawImage(gl, r3.x, r3.y, r3.s, r3.s, 0, 0, SHOT, SHOT);
     }
 
+    }
+
     /* ④ 周辺減光。四隅をわずかに落として目を中央へ集める。
        前は四隅を82%まで落としていて、波まで沈んでいた(2026-09-18 実測)。
        絵を殺さない程度に留める */
@@ -2409,7 +2437,7 @@
     /* ⑤ 幻獣。当たった回だけ重なる。
        周辺減光のあとに置く。先に置くと、輪がちょうど四隅にかかるので沈む。
        字の下地より前に置くので、輪の下側は字の帯に隠れる。透かしなので良い */
-    if (shotBeast && shotBeast.img){
+    if (!mOn && shotBeast && shotBeast.img){
       c.save();
       c.globalAlpha = 0.42;
       c.drawImage(shotBeast.img, 0, 0, SHOT, SHOT);
@@ -2805,7 +2833,8 @@
 
   function withFullSphere(fn, minMs, boost){
     var lb = window.__livingBG;
-    if (!lb){ return Promise.resolve(fn()); }
+    /* 曼荼羅の間は、既存の背景の球を据える手順を通さない(写すのは曼荼羅。完成の姿にするのは曼荼羅の側) */
+    if (!lb || mandalaOn()){ return Promise.resolve(fn()); }
     var before = lb.phase;
     shotFreeze = true;
     lb.phase = SATURATION;
@@ -2858,7 +2887,7 @@
   function makeShot(){
     var t = current || {};
     var wait = (document.fonts && document.fonts.ready) || Promise.resolve();
-    var rolled = shotBeastFor(current);
+    var rolled = mandalaOn() ? null : shotBeastFor(current);   // 曼荼羅の間は、幻獣の当たりを引かない
     shotBeast = null;
     return wait.then(function(){
       if (!rolled) return null;
@@ -2991,7 +3020,7 @@
 
     /* 撮る前に一度だけ引く。当たったら、その1枚を読んでから撮る。
        外れた回は何も読まないので、待ち時間も通信も増えない */
-    var rolled = shotBeastFor(current);
+    var rolled = mandalaOn() ? null : shotBeastFor(current);   // 曼荼羅の間は、幻獣の当たりを引かない
     shotBeast = null;
 
     wait.then(function(){
@@ -3293,7 +3322,7 @@
       /* 最後に現れる幻獣。現れるかどうかは、録画の始めに決める(ときどき・現れない回もある) */
       var forced = IS_LOCAL && window.__ogsVideoForceBeast;     // 確かめる用。手元だけ
       var pick = forced ? (forced === true ? pickBeast(current) : beastBySlug(forced))
-                        : (Math.random() < VBEAST_CHANCE ? pickBeast(current) : null);
+                        : (!mandalaOn() && Math.random() < VBEAST_CHANCE ? pickBeast(current) : null);   // 曼荼羅の間は、幻獣を出さない
       if (!pick) return null;
       r.beastInfo = pick;
       return loadBeast(pick);
@@ -3368,6 +3397,10 @@
       return;
     }
     oc.fillStyle = '#04060b'; oc.fillRect(0, 0, size, size);
+    if (mandalaOn()){
+      /* 曼荼羅の間: いまの曼荼羅の画面(中央の正方形)だけを写す */
+      try { window.__ogsMandala.paintLive(oc, size); } catch (e) {}
+    } else {
     vidLayer(oc, size, 'living-bg', 1, true, BRIGHT_BG);
     if (r.beastCanvas){
       var ba = vidBeastAlpha();
@@ -3381,6 +3414,7 @@
     }
     vidLayer(oc, size, 'waves', 1, false, BRIGHT_WAVE);
     if (gold.on) vidLayer(oc, size, 'goldLeaf', 1, false);
+    }
     vidBand(oc, size, r.t);
     /* 録画中に別の曲へ替わったら、そこで止める(別の曲を混ぜない) */
     if (current !== r.t) stopVideo('曲が変わったので、そこまでを保存しました');

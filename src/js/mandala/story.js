@@ -347,10 +347,15 @@ if(stage<4){
 vel+=(dirT-vel)*Math.min(1,vd*(stage===3?2.5:1.6));
 D+=((dirT<0?0.1:0.36)-D)*Math.min(1,vd*0.5);
 for(i=0;i<NM;i++){var w=i<cnt;
-if(w&&!on[i]){on[i]=true;roll(i);al[i]=1;rad[i]=0;mf[i]=0;
+if(w&&!on[i]){
+/* まだ見えている(縮んで消える途中の)曼荼羅を呼び戻す時は、作り直さない。その形・色・場所のまま、縮むのをやめて育ち直す。
+   作り直すと、見えている曼荼羅が1コマで点に縮み、色も変わる(「秩序へ」に入る瞬間に、数%の確率で起きていた。2026-11-15 修正) */
+var keepV=al[i]>0&&rad[i]>0.012;on[i]=true;mf[i]=0;mt[i]=-1;
+if(keepV){par[i]=i;bof[i]=1;}   /* 自分のいまの場所から、本来の場所へなめらかに移る */
+else{roll(i);al[i]=1;rad[i]=0;
 par[i]=anyOn(i);bof[i]=par[i]>=0?1:0;                      /* 親がいれば、親の場所から分かれて出てくる */
-radT[i]=stage===1?0.08:(cnt<=1?1.35:(ordT>0.5?rnd(.24,.5):rnd(.16,.78)));
 gn[i]=stage===1?pick([6,6,8,8,5]):pick(SIDES);hm[i]=0;ht[i]=Math.random()<(stage===1?0.5:0.3)?0:1;}
+radT[i]=stage===1?0.08:(cnt<=1?1.35:(ordT>0.5?rnd(.24,.5):rnd(.16,.78)));}
 if(!w&&on[i]){on[i]=false;radT[i]=0;mf[i]=0;mt[i]=stage===3?-2:anyOn(i);}   /* 消える時は、隣の曼荼羅へ吸い込まれる */
 if(stage===1&&i===0)radT[0]=0.08+1.27*ease((pr2-P1)/(P2-P1));
 if(stage===3){var sp3=sig.slots[i],F3=sig.fin[sp3.cls],ti=ease((t3-sp3.ord*0.05)/0.55),o4=i*4;

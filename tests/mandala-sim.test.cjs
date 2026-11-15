@@ -36,6 +36,8 @@ function makeWorld(cw = 800, ch = 600, opt = {}) {
   const node = () => ({ textContent: '', on: false, classList: { toggle(c, v) { this.on = v; }, remove() { this.on = false; }, on: false } });
   const window = {};
   const ctx = vm.createContext({ window, document: { createElement: () => canvas(150, 150) }, setTimeout: (f) => f(), console });
+  /* opt.seed を渡すと、曼荼羅の乱数(Math.random)を、その種から決まる並びにする。同じ種なら、毎回同じ動きになる */
+  if (opt.seed != null) vm.runInContext('Math.random=(function(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};})(' + (opt.seed | 0) + ')', ctx);
   for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
   const M = window.OGSMandala;
   const credit = node(), crT = node(), crA = node();
@@ -622,4 +624,38 @@ test('mandala colour: a pop track uses only vivid palettes, other tracks only ca
   const hd = run(24);
   assert.ok(hd.every((h) => h <= 1), '指定を省いた時(genre_group の無い曲)は落ち着いた色');
   assert.strictEqual(world.w.nan, 0);
+});
+
+/* ── 見えている曼荼羅が、1コマで点に縮まない(2026-11-15 の直し) ──
+   以前は、縮んで消える途中の曼荼羅を呼び戻す時に作り直していたので、見えている曼荼羅が1コマで点になり、色も変わった
+   (「秩序へ」に入る瞬間などに、擬似の拍で約7%)。下の種のうち、11〜150 は、直す前に実際に飛んだ種。 */
+
+test('mandala: a visible mandala never collapses to a point in one frame (pseudo beat and small analysis, fixed seeds)', () => {
+  const len = 100;
+  const liteFor = (L) => JSON.stringify({ v: 1, t0: 1, t1: L - 1, level: 1,
+    cuts: [0.2, 0.37, 0.55, 0.73].map((q, i) => [+(q * L).toFixed(2), 1, i === 1 ? 0 : 1, [0.45, 0.6, 0.8, 0.7][i]]) });
+  const cases = [11, 32, 37, 39, 55, 56, 73, 80, 107, 145, 150].map((s) => [s, false]).concat([1, 2, 3, 4, 5, 6].map((s) => [s, true]));
+  for (const [seed, lite] of cases) {
+    const world = makeWorld(800, 600, { seed });
+    const { w, engine, M } = world;
+    engine.setTrack(147, '般若心経 Ambient', 'TENG3', { wood: 33, fire: 4, earth: 13, metal: 13, water: 37 });
+    if (lite) {
+      const a = M.readCues(liteFor(len), len, M.CFG.cues);
+      assert.ok(a, '小さな下読みが読める');
+      engine.setAnalysis(a, 0);
+    }
+    let pA = null, pAn = null;
+    for (let f = 0; f <= len * 60; f++) {
+      engine.frame(f * 1000 / 60, f / (len * 60), false, f / 60);
+      const A = w.cap.A, An = w.cap.An;
+      if (pA) for (let k = 0; k < A.length; k++) {
+        if (pA[k] > 0.03 && pAn[k * 2 + 1] > 0.1) {
+          assert.ok(An[k * 2 + 1] >= 0.03, '見えている曼荼羅が1コマで点に縮んだ(種 ' + seed + (lite ? '・小さな下読み' : '・擬似の拍') +
+            '、' + f + 'コマ目、「' + engine.names[engine.chapter()] + '」、' + k + '番、半径 ' + pAn[k * 2 + 1].toFixed(3) + '→' + An[k * 2 + 1].toFixed(4) + ')');
+        }
+      }
+      pA = A.slice(); pAn = An.slice();
+    }
+    assert.strictEqual(w.nan, 0, '数値の異常が0件(種 ' + seed + ')');
+  }
 });

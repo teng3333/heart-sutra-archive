@@ -1,5 +1,5 @@
 /* 曼荼羅背景 — 描画(GPUで絵を描く小さなプログラム)
-   docs/mandala/mandala-prototype.html (v2.4) からの移植。数式と動きは試作のまま(変えるときは試作と見比べること)。
+   docs/mandala/mandala-prototype-v2.9.html (v2.9) からの移植。数式と動きは試作のまま(変えるときは試作と見比べること)。
    調整用の数値は config.js にある。 */
 (function(){
 var M=window.OGSMandala=window.OGSMandala||{};
@@ -12,7 +12,7 @@ M.createRenderer=function(gl){
    M3[i]=(珠の有無, 内花弁の比率, 未使用, 輪の位相)  Bm[i]=鼓動  Rp=回転の位相  O=花弁の開き  Pt=一点の光  Ac=中心の光の量 */
 var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n'+
-'uniform vec2 R;uniform float Z;uniform float T;uniform float B;uniform float P;uniform float W;uniform float L;uniform float Rp;uniform float O;uniform float Fs;uniform float Fv;uniform vec3 Bg;uniform vec3 Ca[12];uniform vec3 Cb[12];uniform vec3 Cc[12];uniform float Pt;uniform float Ac;uniform float Md;uniform vec2 Bw;uniform vec2 Gd;uniform vec4 Sk;uniform float As;uniform float Ey;uniform float Sb;uniform float Dz[12];uniform float Rr[12];uniform float Pr[12];uniform float Av[12];uniform float Sv;uniform float Fn;uniform vec4 Wp[12];uniform vec3 Q[9];uniform vec3 Qs;'+
+'uniform vec2 R;uniform float Z;uniform float T;uniform float B;uniform float P;uniform float W;uniform float L;uniform float Rp;uniform float O;uniform float Fs;uniform float Fv;uniform vec3 Bg;uniform vec3 Ca[12];uniform vec3 Cb[12];uniform vec3 Cc[12];uniform float Pt;uniform float Ac;uniform float Md;uniform vec2 Bw;uniform vec2 Gd;uniform vec4 Sk;uniform vec4 Dr[6];uniform vec4 Fx;uniform float As;uniform float Vt;uniform float Ey;uniform float Sb;uniform float Dz[12];uniform float Rr[12];uniform float Pr[12];uniform float Av[12];uniform float Sv;uniform float Fn;uniform vec4 Wp[12];uniform vec3 Q[9];uniform vec3 Qs;'+
 'uniform vec2 C[12];uniform vec2 An[12];uniform float A[12];uniform float G[12];uniform float H[12];uniform float Bm[12];uniform vec4 M1[12];uniform vec4 M2[12];uniform vec4 M3[12];uniform float Pf[12];'+
 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
 /* 星: 三つの層が違う速さで流れる。遠い星は小さく暗くゆっくり、近い星は大きく明るく速い。層ごとに少し違う速さで動くので奥行きが出る。
@@ -25,13 +25,34 @@ var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecis
 'vec2 o=(vec2(h2(id+19.7),h2(id+71.3))-.5)*.72;float rd=clamp(1.3*56.*px/zs,.1,.14),d=length(fp-o);float tw=.7+.3*sin(Sk.w*(.5+h2(id+5.1)*1.6)+hv*670.);'+
 'float kk=smoothstep(rd,0.,d)*tw*(.4+.6*h2(id+3.1))*smoothstep(0.,.14,f)*smoothstep(1.,.8,f)*mix(.5,1.45,f);return mix(vec3(.72,.82,1.),vec3(1.,.9,.74),h2(id+11.7))*kk;}'+
 'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}'+
+/* 流体(試し v2.6): 油膜・シャボン玉の薄膜干渉。膜の厚み d を、ゆっくり流れる雲のような値(ねじった fbm)で作り、
+   厚みに応じて光の波長ごとに強め合う色が変わる(赤・緑・青で周期をずらした余弦)。濃い所だけに膜があり、薄い所は暗い余白のまま。
+   ねじりの向きを面の傾きと見なして、金属のような光沢を一点だけ乗せる */
+'vec3 tfc(float t){vec3 c=sin(3.14159*t/vec3(.65,.55,.45));c*=c;return smoothstep(.08,.97,c);}'+   /* 薄膜干渉の色。厚みが増えると、黄・橙・赤紫・青・緑・桃…と巡る */
+'float fb(vec2 q){float s=0.,a=.5;for(int i=0;i<3;i++){s+=a*n(q);q=q*2.03+vec2(1.7,9.2);a*=.5;}return s/.875;}'+
+'vec3 bub(vec2 q,float t){float rr=length(q);float a=.5*sin(t*.07)+1.1*exp(-rr*1.2)*sin(t*.09+rr*1.6);q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;'+
+'vec2 w=vec2(fb(q*1.3+vec2(t*.03,0.)),fb(q*1.3+vec2(3.1,-t*.025)));float d=fb(q*1.7+2.2*w+vec2(0.,t*.035));'+
+'float th=.22+d*1.7+.05*sin(t*.45+d*11.);'+
+'float m=.25+.75*smoothstep(.22,.68,fb(q*.8+w*.9-t*.01+4.));vec3 c=tfc(th);c=mix(c,vec3(dot(c,vec3(.33))),.18);return c*m;}'+   /* シャボン玉の表面(背景用): 渦を巻いて流れる膜の帯が、色を変えながら揺らめく。暗い宇宙に、うっすら */
 'float hgt(vec2 p){float hh=0.;'+
 'for(int i=0;i<12;i++){if(A[i]<.05)continue;vec2 an=An[i];float d=length(p-C[i]);if(d>=an.y)continue;float fi=float(i);float dz=Dz[i]*A[i];'+
 'if(an.x<0.){float t=d/max(an.y,.02);hh+=dz*.75*(1.-t*t);}else{hh+=dz*.07;if(d<an.x)continue;}'+
 'float u=log(max(d,1e-4))*M1[i].y-Z*(.8+.07*fi)-M3[i].w;float f=fract(u);hh+=.5*f*(1.-f)*A[i]*min(1.,M3[i].z*4.);}'+
 'return clamp(hh,-1.3,1.7);}'+
 'void main(){vec2 fc=gl_FragCoord.xy;vec2 V=R;float ey=Ey;if(Sb>.5){V.x=R.x*.5;if(fc.x>=V.x){fc.x-=V.x;}else{ey=-Ey;}}'+
-'vec2 p=(fc-.5*V)/min(V.x,V.y);vec2 ps=p;float shd=1.;if(ey!=0.){shd=1.+clamp((hgt(p+vec2(-.006,.006))-hgt(p+vec2(.006,-.006)))*1.5,-.3,.3);p.x+=ey*(hgt(p)-.3);}p*=1.-.025*B;float r0=length(p);'+
+'vec2 p=(fc-.5*V)/min(V.x,V.y);if(Vt>.5)p=vec2(p.y,-p.x);'+
+/* 水滴の波紋(試し v2.6): Dr=(x,y,経過秒,強さ)。透明な輪が外へ広がり、通る所の絵(曼荼羅・星・流体)を屈折させて歪める。
+   色は付けず、輪の斜面に白銀の光をわずかに乗せるだけ(金色は終曲の大波だけのもの)。座標は画面の高さを1とする単位なので、どの画面の形でも真円 */
+/* 水滴の波紋(v2.7、別の演出として設計し直し): 静かな転換点で、澄んだ水面に一滴。
+   ・中心から、細い輪が3〜4本の列になって外へ進む(先頭が速く、後ろの輪が続く)。遠くへ行くほど低く、時間とともに静まる。
+   ・輪の斜面で、下の絵(曼荼羅や星)が屈折して揺れる。輪の山には左上からの光が細く光り、谷はわずかに暗い。色は付けない。
+   ・落ちた瞬間、中心に小さな光の粒がはね、0.45秒後に跳ね返りの小さな二滴目が落ちる(JS で二滴目を足す)。
+   Dr=(x,y,経過秒,強さ)。座標は画面の高さが1の単位なので、どの形の画面でも真円 */
+'float rh=0.;float glt=0.;vec2 rof=vec2(0.);for(int k=0;k<6;k++){vec4 d=Dr[k];if(d.w<.001)continue;vec2 dv=p-d.xy;float r=length(dv);float ag=d.z;'+
+'float fr=ag*mix(.10,.16,d.w);float x=r-fr;float wl=mix(72.,52.,d.w);float env=(x>0.?exp(-x*x*700.):exp(-x*x*mix(30.,18.,d.w)))*d.w*exp(-ag*.3)/sqrt(1.+r*4.)*smoothstep(0.,.08,ag);'+
+'float hh=sin(x*wl)*env;float sl=cos(x*wl)*env*wl*.012;vec2 nn=dv/max(r,1e-4);rof+=nn*sl*.016;'+
+'rh+=hh;glt+=pow(max(0.,hh),1.6)*3.2*(.45+.55*max(0.,dot(nn,vec2(-.6,.8))))+exp(-r*r*2600.)*exp(-ag*7.)*d.w*.9;}'+
+'p+=rof;vec2 ps=p;float shd=1.;if(ey!=0.){shd=1.+clamp((hgt(p+vec2(-.006,.006))-hgt(p+vec2(.006,-.006)))*1.5,-.3,.3);p.x+=ey*(hgt(p)-.3);}p*=1.-.025*B;float r0=length(p);'+
 /* 大波: 中心から外へ進む一つの大きなうねり。通る所の模様を外へ押し出す */
 'float bwd=r0-Bw.x;float bwv=Bw.y*exp(-bwd*bwd*30.);p*=1.-.2*bwv;'+
 'vec2 p0=p;'+
@@ -76,7 +97,9 @@ var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecis
 'float fu=fract(log(dm+.002)*2.6-Z*.9);float fl=1.-smoothstep(0.,.058,min(fu,1.-fu));'+
 'float fa=fract(atan(dv.x,dv.y)/6.2832*Fs);float fsp=1.-smoothstep(0.,.03,min(fa,1.-fa));'+
 'vec3 bg=Bg*(.45+.75*exp(-dm*3.5))+gold*(fl*.075+fsp*.035)*smoothstep(0.,.05,dm);'+
-'float spx=1./min(V.x,V.y);bg+=star(ps,0.,spx,ey)+star(ps,1.,spx,ey)+star(ps,2.,spx,ey)+star(ps,3.,spx,ey);bg*=Fv;'+
+'float spx=1./min(V.x,V.y);bg+=star(ps,0.,spx,ey)+star(ps,1.,spx,ey)+star(ps,2.,spx,ey)+star(ps,3.,spx,ey);'+
+/* Fx=(背景の膜の量, 流れの時計, 滴から広がる量, 曼荼羅の表面の膜の量) */
+'if(Fx.x>.003)bg+=bub(ps*1.05+vec2(ey*-.5,0.),Fx.y)*Fx.x*.34;bg*=Fv;'+   /* 背景の宇宙に、うっすらにじむ(明るさを抑える) */
 'col=mix(bg,col,min(cov,1.)*Md);'+
 'col=mix(col,gold,min(rim,1.)*.38*Md);float gd=Gd.x*smoothstep(Gd.y+.05,Gd.y-.16,r0)*smoothstep(0.,.3,Md);float gly=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(1.,.8,.42)*(.2*min(gly*12.,1.)+1.55*gly),gd*.86);col+=(col*.45+vec3(1.,.84,.5)*.5)*bwv*Md;'+
 'col*=.975+.04*n(p*64.+T*.05);'+   /* 絵の具のざらつき。以前は .95+.08・粗さ38 で、淡い色の上にまだらな斑点として見えたので、半分に弱めて細かくした */
@@ -88,6 +111,10 @@ var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecis
 'col*=hl;col+=glw;'+
 'float lm=dot(col,vec3(.3,.59,.11));col=mix(vec3(lm),col,Sv);col*=.94+.1*(Sv-1.);'+
 'col+=gold*Fn*(.16*exp(-pow((r0-.474)*42.,2.))+.05*exp(-pow((r0-.474)*9.,2.)));'+
+/* 曼荼羅の表面に、水面の油膜のように薄く重ねる(明るい所ほど控えめ。終盤は Md で消える) */
+/* 油膜の幕: 曼荼羅を闇へ引かせ(Fx.w=曼荼羅の見え方)、油膜の内側は油膜だけを描く(混ぜない) */
+
+'col*=1.-max(0.,-rh)*.32;col+=vec3(.9,.95,1.)*min(glt,1.2)*.75*Fv;'+   /* 波紋: 谷はわずかに暗く、山の斜面に細い光 */   /* 波紋の斜面の、白銀の光と、わずかな陰 */
 'float rv=length(vec2(p.x/As,p.y));col*=(1.-.3*rv*rv*2.)*.94*shd;'+
 'gl_FragColor=vec4(col,1.);}';
 function sh(t,s){var x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x;}
@@ -96,7 +123,7 @@ if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;
 gl.useProgram(pr);
 var bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 var lp=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
-var U={};['R','Z','T','B','P','W','L','Rp','O','Fs','Fv','Bg','Ca','Cb','Cc','Pt','Ac','Md','Bw','Gd','Sk','As','Ey','Sb','Dz','Rr','Pr','Av','Sv','Fn','Wp','Q','Qs','C','An','A','G','H','Bm','Pf','M1','M2','M3'].forEach(function(k){U[k]=gl.getUniformLocation(pr,k);});
+var U={};['R','Z','T','B','P','W','L','Rp','O','Fs','Fv','Bg','Ca','Cb','Cc','Pt','Ac','Md','Bw','Gd','Sk','As','Vt','Dr','Fx','Ey','Sb','Dz','Rr','Pr','Av','Sv','Fn','Wp','Q','Qs','C','An','A','G','H','Bm','Pf','M1','M2','M3'].forEach(function(k){U[k]=gl.getUniformLocation(pr,k);});
 return {U:U};
 };
 })();

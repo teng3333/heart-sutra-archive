@@ -107,7 +107,7 @@ test('mandala: the glyph is fixed per track and takes its temperament from five_
   b.engine.setTrack(147, 't', 'a', five);
   c.engine.setTrack(147, 't', 'a', null);
   assert.strictEqual(a.engine.glyphCode, b.engine.glyphCode, '同じ曲は、いつ開いても同じ字');
-  assert.ok(/^\d{5}$/.test(a.engine.glyphCode), '字は5つの部位の組み合わせ');
+  assert.ok(/^\d{7}$/.test(a.engine.glyphCode), '字は7つの部位の組み合わせ(試作 v2.9)');
   const el = Array.from(a.engine.glyphEl);
   assert.strictEqual(el.length, 5);
   assert.strictEqual(el[4], 1, 'いちばん強い要素(水)が1になる');
@@ -658,4 +658,91 @@ test('mandala: a visible mandala never collapses to a point in one frame (pseudo
     }
     assert.strictEqual(w.nan, 0, '数値の異常が0件(種 ' + seed + ')');
   }
+});
+
+/* ===== 水滴の波紋・字(試作 v2.9。2026-11-17 その13) ===== */
+function dropWorld(seed, len, cuts, five) {
+  const world = makeWorld(800, 600, { seed });
+  world.engine.setTrack(147, 't', 'a', five || null);
+  if (cuts) {
+    const a = world.M.readCues(JSON.stringify({ v: 1, t0: 1, t1: len - 1, level: 1, cuts }), len, world.M.CFG.cues);
+    assert.ok(a, '小さな下読みが読める');
+    world.engine.setAnalysis(a, 0);
+    world.ana = a;
+  }
+  /* 1コマずつ通し、水滴の uniform(Dr)に強さが入っているコマの再生位置を集める */
+  world.on = [];
+  for (let f = 0; f <= len * 60; f++) {
+    world.engine.frame(f * 1000 / 60, f / (len * 60), false, f / 60);
+    const D = world.w.cap.Dr;
+    let n = 0;
+    for (let k = 0; k < 6; k++) if (D[k * 4 + 3] > 0.001) n++;
+    if (n) world.on.push({ t: f / 60, n, ch: world.engine.chapter() });
+  }
+  return world;
+}
+const CUTS_A = [[20, 1, 1, 0.45], [37, 1, 0, 0.2], [55, 1, 1, 0.8], [73, 1, 1, 0.7]];
+
+test('mandala drops: the same small analysis always gives the same drop times, and the drops really fall there', () => {
+  const runs = [1, 2, 3].map((s) => dropWorld(s, 100, CUTS_A));
+  const plan = runs.map((r) => JSON.stringify(r.engine.drops.map((d) => [d.t, d.rise])));
+  assert.strictEqual(plan[0], plan[1], '同じデータなら、同じ時刻・同じ種類(乱数の種が違っても)');
+  assert.strictEqual(plan[0], plan[2]);
+  assert.strictEqual(JSON.stringify(runs[0].engine.drops.map((d) => [d.t, d.rise])), '[[55,true]]', 'いちばん差の大きい所(37→55秒、0.2→0.8)が「盛」');
+  for (const r of runs) {
+    assert.ok(r.on.length > 0, '水滴の uniform に値が入る');
+    assert.ok(Math.abs(r.on[0].t - 55) < 0.05, '最初の水滴は 55 秒に落ちる(実測 ' + r.on[0].t + ')');
+    assert.ok(r.on[r.on.length - 1].t < 55 + 9 + 3, '約9秒で消える');
+    assert.strictEqual(r.w.nan, 0);
+  }
+  /* 静: 前の区切りより下がる所だけが、はっきりした差を持つ曲 */
+  const q = dropWorld(4, 100, [[20, 1, 1, 0.55], [45, 1, 0, 0.05], [70, 1, 0, 0.08]]);
+  assert.strictEqual(JSON.stringify(q.engine.drops.map((d) => [d.t, d.rise])), '[[45,false]]', '下がる転換点は「静」');
+  const n0 = q.on.find((x) => x.t >= 45).n;
+  assert.strictEqual(n0, 1, '静は中央に一滴(0.45秒後に跳ね返りの二滴目)');
+  assert.ok(q.on.some((x) => x.n === 2), '跳ね返りの二滴目が足される');
+});
+
+test('mandala drops: a track without stored data never gets a drop (pseudo beat)', () => {
+  for (const seed of [1, 2]) {
+    const r = dropWorld(seed, 100, null);
+    assert.strictEqual(r.engine.drops.length, 0, '水滴の予定が空');
+    assert.strictEqual(r.on.length, 0, '水滴の uniform は、どのコマでも空');
+  }
+  /* データはあるが、はっきりした差が無い曲も出さない(差の下限 0.10) */
+  const flat = dropWorld(1, 100, [[20, 1, 1, 0.35], [40, 1, 1, 0.4], [60, 1, 0, 0.36]]);
+  assert.strictEqual(flat.engine.drops.length, 0, 'はっきりした転換点が無い曲では出さない');
+  assert.strictEqual(flat.on.length, 0);
+});
+
+test('mandala drops: no drop falls in the finale (from completion onward), even on the strongest cut', () => {
+  for (const len of [100, 240]) {
+    /* いちばん強い差(0.05→1.1)を、完成の後(進行 0.9)に置く。中ほどには、それより弱い「静」(0.3→0.05) */
+    const late = 1 + 0.9 * (len - 2);
+    const r = dropWorld(2, len, [[20, 1, 1, 0.3], [0.5 * len, 1, 0, 0.05], [+late.toFixed(2), 1, 1, 1.1]]);
+    const a = r.ana, ln = a.t1 - a.t0, P = r.engine.state.P;
+    const P1s = a.t0 + P[0] * ln, P4s = a.t0 + P[3] * ln;
+    assert.ok(r.engine.drops.length > 0, '終曲より前の転換点には落ちる');
+    for (const d of r.engine.drops) {
+      assert.ok(d.t > P1s && d.t < P4s, '落ちる時刻は「一点」の後〜「秩序へ」の終わりの前(' + d.t + ' / ' + P1s.toFixed(1) + '〜' + P4s.toFixed(1) + ')');
+      assert.notStrictEqual(d.t, +late.toFixed(2), '終曲の転換点は選ばない');
+    }
+    const fall = r.on.filter((x, i) => i === 0 || x.t - r.on[i - 1].t > 0.05);   // 水滴が新しく現れた時刻
+    for (const x of fall) assert.ok(x.ch < 5, '「曼荼羅」の章(完成)より後に、新しい水滴は落ちない(' + x.t + '秒、章 ' + x.ch + ')');
+  }
+});
+
+test('mandala glyph v2.9: every track number 1..2000 gets its own combination of parts', () => {
+  const { M } = makeWorld();
+  const seen = new Map();
+  const el = [0.5, 0.3, 0.6, 0.4, 1];
+  for (let id = 1; id <= 2000; id++) {
+    const code = M.makeGlyph(id, el).code;
+    assert.ok(/^\d{7}$/.test(code), '7つの部位');
+    assert.ok(!seen.has(code), '番号 ' + id + ' と ' + seen.get(code) + ' が同じ組み合わせ(' + code + ')');
+    seen.set(code, id);
+  }
+  assert.strictEqual(seen.size, 2000);
+  /* 五大は部品を変えない(書きぶりだけ) */
+  assert.strictEqual(M.makeGlyph(147, [1, 0, 0, 0, 0]).code, M.makeGlyph(147, [0, 0, 1, 0, 1]).code, '同じ曲なら、五大が違っても部品の組み合わせは同じ');
 });

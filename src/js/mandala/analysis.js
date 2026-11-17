@@ -1,5 +1,5 @@
 /* 曼荼羅背景 — 曲の下読み(拍の位置・節の頭・曲調の区切り・本編の範囲を割り出す計算)
-   docs/mandala/mandala-prototype.html (v2.4) からの移植。数式と動きは試作のまま(変えるときは試作と見比べること)。
+   docs/mandala/mandala-prototype-v2.9.html (v2.9) からの移植。数式と動きは試作のまま(変えるときは試作と見比べること)。
    調整用の数値は config.js にある。 */
 (function(){
 var M=window.OGSMandala=window.OGSMandala||{};

@@ -1,5 +1,5 @@
 /* 曼荼羅背景 — 物語の進行(無→一点→誕生→生成→秩序へ→曼荼羅→大波→一字→無)
-   docs/mandala/mandala-prototype.html (v2.4) からの移植。数式と動きは試作のまま(変えるときは試作と見比べること)。
+   docs/mandala/mandala-prototype-v2.9.html (v2.9) からの移植。数式と動きは試作のまま(変えるときは試作と見比べること)。
    調整用の数値は config.js にある。 */
 (function(){
 var M=window.OGSMandala=window.OGSMandala||{};
@@ -11,13 +11,14 @@ M.createEngine=function(host){
 var CFG=host.cfg,gl=host.gl,gc=host.gc,gx=host.gx;
 var RN=M.createRenderer(gl);if(!RN)return null;var U=RN.U;
 var TAU=M.TAU,mul=M.mul;
-var scale=Math.min(host.dpr||1,CFG.maxScale),NM=12,S=0,AR=1,KX=1,WN=0,SK=0,SKX=0,SKY=0,SKZ=0,SVX=0,SVY=0,SVZ=0,starN=0;
+var scale=Math.min(host.dpr||1,CFG.maxScale),NM=12,S=0,AR=1,KX=1,WN=0,SK=0,SKX=0,SKY=0,SKZ=0,SVX=0,SVY=0,SVZ=0,starN=0,PT=0;
 var reduce=!!host.reduce;
 var sbs=CFG.sbs,dep=CFG.depth,DZ=new Float32Array(12);
 /* 曼荼羅は画面いっぱい。横長かどうかは、描画先の縦横比から決まる(AR)。
    粉と字の canvas は、横は画面いっぱい、縦は短い辺の長さ(横長と正方形では試作と同じ。縦長では中央の正方形になる) */
 function rs(){var cw=gc.clientWidth,ch=gc.clientHeight||cw;S=cw;
-AR=(sbs||host.square)?1:Math.max(1,Math.min(2.4,cw/ch));KX=1+(AR-1)*0.75;   /* 画面の横縦比。正方形なら1、16:9なら約1.78。KXは横に広げる度合い */
+PT=0;   /* 縦長(試作 v2.5 の録画用)は、公開の画面では使わない。縦長の画面も、これまでどおり AR=1 で描く */
+AR=(sbs||host.square)?1:Math.max(1,Math.min(2.4,PT?ch/cw:cw/ch));KX=1+(AR-1)*0.75;   /* 画面の横縦比。正方形なら1、16:9なら約1.78。KXは横に広げる度合い */
 var sc2=scale,mp=CFG.maxPixels;if(cw*ch*sc2*sc2>mp)sc2=Math.sqrt(mp/(cw*ch));   /* 全画面が大きくても、描く点の数は約260万までに抑える */
 gc.width=Math.round(cw*sc2);gc.height=Math.round(ch*sc2);if(sbs)S=S/2;gx.width=gc.width;gx.height=sbs?gc.height:Math.round(Math.min(cw,ch)*sc2);gl.viewport(0,0,gc.width,gc.height);}
 rs();
@@ -89,6 +90,7 @@ var GL=M.createGlyphLayer({gc:gc,gx:gx,marks:host.marks,reduce:reduce,cfg:CFG});
 var elIn=null;   /* 曲の五行(実データ)。無い曲は null で、試作の仮の決め方になる */
 function setGlyph(){GL.setGlyph(track,elIn);}
 /* ===== 状態 ===== */
+var DR=new Float32Array(24),RV=[],dropsFor=undefined,flA=0,flT=0,DLIFE=9;
 var T=0,Z=0,ph=0,pbeat=0,phalf=0,th0=0,last=0,run=true,bpm=CFG.bpm,D=0.3,vel=0,spread=1,prog=0,DUR=100,dragging=false;
 var Oe=0,zstep=0,bias=0,Rp=0,kick=0,beatEnv=0,beatN=0,lastBeatT=-9,ibi=0.6,beatNow=false,accentNow=false,Bs=0,speed=CFG.speed,inten=0.4,intenT=0.4,pulseOn=CFG.pulseOn,Ls=0.4,clickOn=false,cIdx=0,ZERO=new Float32Array(12);
 var cnt=0,nextC=2,dirT=1,nextD=5,nextO=8,ord=0,ordT=0,comShape=0,track=147,sig=build(track),lastStage=0,finInit=false,Zf=0,Pt=0;
@@ -267,6 +269,43 @@ function setCredit(a,b){if(host.crT)host.crT.textContent=a||'';if(host.crA)host.
 var P1,P2,P3,P4,P5,P6,P7,P8,PW,PC,PWd=CFG.waveLen,GDS=CFG.glyphDissolve;fitStory();
 setGlyph();
 var NAMES=['無','一点','誕生','生成','秩序へ','曼荼羅','大波','一字','無'];
+/* ===== 水滴の波紋(試し v2.6) =====
+   いつ落ちるか: 曲から決めて固定。切り替え位置(cuts)のうち、前後の勢いの差がはっきりした所を、いちばん強いものから1つ(条件を満たせば2つ)。
+   はっきりしない曲では出さない。終曲(完成から後)とは重ねない。
+   どこに・いくつ・どの大きさで: 再生ごとにランダム。静まる転換点は中央に1滴、盛り上がる転換点は画面のあちこちに3〜7滴 */
+var DTHR=0.10,DEMO_DROPS=false;   /* はっきりした転換点とみなす、勢いの差の下限(初期値。10曲で7〜8割に出るよう、本番の前に合わせる) */
+function buildDrops(){RV=[];
+var cand=[];
+if(pre&&pre.cuts&&pre.cuts.length){var ln=pre.t1-pre.t0,pe=0.3;
+pre.cuts.forEach(function(c,k){var fr=(c.t-pre.t0)/ln,dl;
+if(pre.lite){var e=c.e===undefined?0.3:c.e;dl=e-pe;pe=e;}
+else{var a0=0,a1=0,na=0,nb=0,f0=Math.round(c.t*pre.fps),W4=Math.round(4*pre.fps);for(var q=1;q<=W4;q++){if(f0-q>=0){a0+=pre.e2[f0-q];na++;}if(f0+q<pre.nF){a1+=pre.e2[f0+q];nb++;}}dl=(nb?a1/nb:0)-(na?a0/na:0);}
+if(fr>P1+0.02&&fr<P4-0.03)cand.push({t:c.t,fr:fr,dl:dl,sc:Math.abs(dl)});});}
+else if(DEMO_DROPS){cand=[{t:0.32*DUR,fr:0.32,dl:-0.3,sc:0.3},{t:0.56*DUR,fr:0.56,dl:0.4,sc:0.4}];}   /* 試作のデモ(曲を読んでいない時)だけ、見本として静と盛を1つずつ。本番では DEMO_DROPS を false にする(データの無い曲には水滴を出さない) */
+cand.sort(function(a,b){return b.sc-a.sc;});
+for(var i=0;i<cand.length&&RV.length<2;i++){var c=cand[i];if(c.sc<DTHR)break;
+if(RV.length&&(c.sc<RV[0].sc*0.75||Math.abs(c.t-RV[0].t)<20))continue;
+RV.push({t:c.t,rise:c.dl>0,str:Math.min(1,c.sc/0.4),sc:c.sc,drops:null});   /* 油膜の幕は、転換点でちょうど覆いきるよう、少し前から始める */}
+RV.sort(function(a,b){return a.t-b.t;});
+}
+function genDrops(rise,str){var d=[],n=rise?3+Math.round(str*2*Math.random()):1,hw=Math.max(.3,AR*.5-.16),tries=0,acc=0;
+if(!rise){var x0=(Math.random()-.5)*.1,y0=(Math.random()-.5)*.1;d.push({x:x0,y:y0,dl:0,a:0.75+0.25*str});d.push({x:x0+(Math.random()-.5)*.012,y:y0+(Math.random()-.5)*.012,dl:0.45,a:0.32});return d;}   /* 静: 一滴と、跳ね返りの小さな二滴目 */
+while(d.length<n&&tries<200){tries++;var x=(Math.random()*2-1)*hw,y=(Math.random()*2-1)*.36,ok=true;
+for(var k=0;k<d.length;k++)if(Math.hypot(d[k].x-x,d[k].y-y)<.24){ok=false;break;}
+if(!ok)continue;d.push({x:x,y:y,dl:acc,a:0.6+0.3*Math.random()});acc+=0.1+0.4*Math.random();}
+return d;   /* 盛: 画面のあちこちに3〜5滴、時間差で */
+while(d.length<n&&tries<200){tries++;var x=(Math.random()*2-1)*hw,y=(Math.random()*2-1)*.36,ok=true;
+for(var k=0;k<d.length;k++)if(Math.hypot(d[k].x-x,d[k].y-y)<.22){ok=false;break;}
+if(!ok)continue;d.push({x:x,y:y,dl:acc,a:0.62+0.25*Math.random()});acc+=0.1+0.4*Math.random();}
+return d;}
+function tickDrops(st,dt){var k=0,i,j,off=false;DR.fill(0);
+for(i=0;i<RV.length&&!off;i++){var e=RV[i];
+if(st<e.t-0.05||st>e.t+DLIFE+3){if(st<e.t-0.05)e.drops=null;continue;}
+if(!e.drops)e.drops=genDrops(e.rise,e.str);
+for(j=0;j<e.drops.length&&k<6;j++){var dd=e.drops[j],age=st-e.t-dd.dl;if(age<0||age>DLIFE)continue;DR[k*4]=dd.x;DR[k*4+1]=dd.y;DR[k*4+2]=age;DR[k*4+3]=dd.a;k++;}}
+/* シャボン玉の膜: 生成の章で、曼荼羅が2つ以上ある(宇宙が見えている)時だけ、ゆっくり現れて、ゆっくり消える */
+var stg=chapter(),tg=0,non=0;for(var q=0;q<NM;q++)if(on[q]&&rad[q]>0.05)non++;if(!off&&stg===3&&non>=2)tg=0.85;
+flA+=(tg-flA)*Math.min(1,dt*0.35);flT+=dt*(reduce?0.3:1)*(0.6+0.8*inten);}
 function chapter(){return prog<0.012?0:prog<P1?1:prog<P2?2:prog<P3?3:prog<P4?4:prog<PW?5:prog<P7?6:prog<P8+GDS*0.8?7:8;}
 /* ===== 毎コマの更新 ===== */
 var slowF=0;
@@ -285,6 +324,8 @@ else{
 pseudo(dt,-1);P=ph-Math.floor(ph);}
 prog=pre?cl((hostTime-CFG.latency-pre.t0)/(pre.t1-pre.t0)):cl(hostProg);   /* 曲の進行は、再生位置から受け取る。下読みがあれば本編(無音の前後を除く)に対する割合 */
 var pr2=Math.min(1,prog);
+if(dropsFor!==pre){dropsFor=pre;buildDrops();}
+tickDrops(pre?hostTime:pr2*DUR,dt);   /* 水滴の時計は <audio> の再生位置(一時停止中も、その位置のまま)。下読みが無い曲は水滴が0個 */
 
 beatEnv*=Math.exp(-vd*4);kick*=Math.exp(-vd*3);Oe*=Math.exp(-vd*4);
 /* 鼓動はなめらかに: 立ち上がりに少し時間をかけ、ゆっくり引く。打点で跳ねるのではなく、うねる */
@@ -436,7 +477,7 @@ if(stMode==='x')stVel=[1,0,.12];else if(stMode==='y')stVel=[0,1,.12];else if(stM
 else stVel=chS<=2?[.2,.08,.5+.15*chS]:chS===3?(starN%2?[.1,1,.15]:[1,.1,.15]):chS===4?[.1,1,.2]:chS===5?[.2,.08,1]:chS===6?[.15,.05,2.4]:chS===7?[.6,.1,.1]:[.15,.05,-.8];
 var stMix=Math.min(1,vd*0.7),stGain=(reduce?0.25:1)*(0.65+0.7*inten);SVX+=(stVel[0]-SVX)*stMix;SVY+=(stVel[1]-SVY)*stMix;SVZ+=(stVel[2]-SVZ)*stMix;
 SKX+=SVX*0.012*stGain*vd;SKY+=SVY*0.012*stGain*vd;SKZ+=SVZ*0.02*stGain*vd;SKZ-=Math.floor(SKZ);
-gl.uniform4f(U.Sk,SKX,SKY,SKZ,SK);gl.uniform1f(U.As,KX);
+gl.uniform4f(U.Sk,SKX,SKY,SKZ,SK);gl.uniform1f(U.As,KX);gl.uniform1f(U.Vt,PT);gl.uniform4fv(U.Dr,DR);gl.uniform4f(U.Fx,flA,flT,0,1);
 gl.uniform1f(U.W,reduce?vel*0.3:vel);gl.uniform1f(U.L,0.36+0.2*Ls+0.2*holdGlow);gl.uniform1fv(U.Rr,rrA);gl.uniform1fv(U.Pr,prA);gl.uniform1fv(U.Av,avA);gl.uniform1f(U.Fs,sig.sym*2);gl.uniform1f(U.Fv,fv);gl.uniform3fv(U.Bg,BG);
 gl.uniform3fv(U.Ca,CA);gl.uniform3fv(U.Cb,CB);gl.uniform3fv(U.Cc,CC);
 gl.uniform1f(U.O,pulseOn?Oe:0);gl.uniform1f(U.Sv,1.18+0.42*energy+0.25*holdGlow);gl.uniform1f(U.Fn,holdGlow);gl.uniform1f(U.Pt,Pt);gl.uniform1f(U.Ac,stage===4?Md:Math.min(1,sm));
@@ -446,7 +487,7 @@ for(i=0;i<48;i++){WP[i]+=(WT[i]-WP[i])*Math.min(1,vd*1.1);WU[i]=reduce?0:WP[i]*o
 gl.uniform4fv(U.Wp,WU);gl.uniform4fv(U.M1,M1);gl.uniform4fv(U.M2,M2);gl.uniform4fv(U.M3,M3);
 gl.drawArrays(gl.TRIANGLES,0,3);
 
-GL.layer(pr2,Bu,{P6:P6,P7:P7,P8:P8,S:S,AR:AR,sbs:sbs,crossView:crossView,dep:dep});
+GL.layer(pr2,Bu,{P6:P6,P7:P7,P8:P8,S:S,AR:AR,PT:PT,sbs:sbs,crossView:crossView,dep:dep});
 var con=pr2>=PC;if(con!==crOn){crOn=con;if(host.credit)host.credit.classList.toggle('on',con);}
 }
 }
@@ -462,7 +503,7 @@ shotPosed:function(W){
 if(!(finInit&&prog>=P5&&prog<PW))return null;
 var cv=document.createElement('canvas');cv.width=W;cv.height=W;var x=cv.getContext('2d'),ow=gc.width,oh=gc.height;
 try{
-gc.width=W;gc.height=W;gl.viewport(0,0,W,W);gl.uniform2f(U.R,W,W);gl.uniform1f(U.As,1);poseForImage();   /* 画面では動き続けているが、画像は必ず正面を向いた完成の姿で写す */
+gc.width=W;gc.height=W;gl.viewport(0,0,W,W);gl.uniform2f(U.R,W,W);gl.uniform1f(U.As,1);gl.uniform1f(U.Vt,0);poseForImage();   /* 画面では動き続けているが、画像は必ず正面を向いた完成の姿で写す */
 gl.drawArrays(gl.TRIANGLES,0,3);
 x.drawImage(gc,0,0,W,W);
 }catch(e){cv=null;}
@@ -479,7 +520,9 @@ get cutLog(){return cutLog.slice();},
 get barCount(){return barN;},   /* 下読みに合わせて動いている間に、小節の頭(または、その代わりの4拍ごと)で形を変えた回数 */
 chapter:function(){return chapter();},
 names:NAMES,
-get glyphCode(){return GL.code;},get glyphEl(){return GL.el;},get scale(){return scale;},
+get glyphCode(){return GL.code;},
+/* 水滴の予定(時刻・盛り上がりか・強さ)と、背景の膜の量。確認と検査のための読むだけの口(試作には無い) */
+get drops(){return RV.filter(function(e){return !e.manual;}).map(function(e){return {t:e.t,rise:e.rise,str:e.str};});},get film(){return flA;},get glyphEl(){return GL.el;},get scale(){return scale;},
 get state(){return {Z:Z,rr0:rrA[0],prog:prog,ordInit:ordInit,finInit:finInit,lay:sig.lay,pal:sig.pal.n,AR:AR,KX:KX,WN:WN,
 wings:(sig.slots||[]).filter(function(q){return q.wing;}).length,px:[gc.width,gc.height,gx.width,gx.height],star:[SKX,SKY,SKZ],P:[P1,P2,P3,P4,P5,PW,P6,P7,P8,PC]};}
 };

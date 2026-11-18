@@ -90,7 +90,7 @@ var GL=M.createGlyphLayer({gc:gc,gx:gx,marks:host.marks,reduce:reduce,cfg:CFG});
 var elIn=null;   /* 曲の五行(実データ)。無い曲は null で、試作の仮の決め方になる */
 function setGlyph(){GL.setGlyph(track,elIn);}
 /* ===== 状態 ===== */
-var DR=new Float32Array(24),RV=[],dropsFor=undefined,flA=0,flT=0,DLIFE=9;
+var DR=new Float32Array(24),RV=[],dropsFor=undefined,flA=0,flT=0,DLIFE=9,hush=0;   /* 静の一滴で、曼荼羅を少し沈める度合い(落ちる瞬間から3秒ほど沈み、ゆっくり戻る) */
 var T=0,Z=0,ph=0,pbeat=0,phalf=0,th0=0,last=0,run=true,bpm=CFG.bpm,D=0.3,vel=0,spread=1,prog=0,DUR=100,dragging=false;
 var Oe=0,zstep=0,bias=0,Rp=0,kick=0,beatEnv=0,beatN=0,lastBeatT=-9,ibi=0.6,beatNow=false,accentNow=false,Bs=0,speed=CFG.speed,inten=0.4,intenT=0.4,pulseOn=CFG.pulseOn,Ls=0.4,clickOn=false,cIdx=0,ZERO=new Float32Array(12);
 var cnt=0,nextC=2,dirT=1,nextD=5,nextO=8,ord=0,ordT=0,comShape=0,track=147,sig=build(track),lastStage=0,finInit=false,Zf=0,Pt=0;
@@ -273,7 +273,7 @@ var NAMES=['無','一点','誕生','生成','秩序へ','曼荼羅','大波','�
    いつ落ちるか: 曲から決めて固定。切り替え位置(cuts)のうち、前後の勢いの差がはっきりした所を、いちばん強いものから1つ(条件を満たせば2つ)。
    はっきりしない曲では出さない。終曲(完成から後)とは重ねない。
    どこに・いくつ・どの大きさで: 再生ごとにランダム。静まる転換点は中央に1滴、盛り上がる転換点は画面のあちこちに3〜7滴 */
-var DTHR=0.10,DEMO_DROPS=false;   /* はっきりした転換点とみなす、勢いの差の下限(初期値。10曲で7〜8割に出るよう、本番の前に合わせる) */
+var DTHR=0.095,DEMO_DROPS=false;   /* はっきりした転換点とみなす、勢いの差の下限(初期値。10曲で7〜8割に出るよう、本番の前に合わせる) */
 function buildDrops(){RV=[];
 var cand=[];
 if(pre&&pre.cuts&&pre.cuts.length){var ln=pre.t1-pre.t0,pe=0.3;
@@ -298,14 +298,14 @@ while(d.length<n&&tries<200){tries++;var x=(Math.random()*2-1)*hw,y=(Math.random
 for(var k=0;k<d.length;k++)if(Math.hypot(d[k].x-x,d[k].y-y)<.22){ok=false;break;}
 if(!ok)continue;d.push({x:x,y:y,dl:acc,a:0.62+0.25*Math.random()});acc+=0.1+0.4*Math.random();}
 return d;}
-function tickDrops(st,dt){var k=0,i,j,off=false;DR.fill(0);
+function tickDrops(st,dt){var k=0,i,j,off=false,hshD=0;DR.fill(0);
 for(i=0;i<RV.length&&!off;i++){var e=RV[i];
 if(st<e.t-0.05||st>e.t+DLIFE+3){if(st<e.t-0.05)e.drops=null;continue;}
 if(!e.drops)e.drops=genDrops(e.rise,e.str);
-for(j=0;j<e.drops.length&&k<6;j++){var dd=e.drops[j],age=st-e.t-dd.dl;if(age<0||age>DLIFE)continue;DR[k*4]=dd.x;DR[k*4+1]=dd.y;DR[k*4+2]=age;DR[k*4+3]=dd.a;k++;}}
+var ae=st-e.t;if(!e.rise&&ae>=0&&ae<5.5)hshD=Math.max(hshD,Math.min(1,ae/0.35)*(1-Math.max(0,(ae-2.8)/2.7)));for(j=0;j<e.drops.length&&k<6;j++){var dd=e.drops[j],age=st-e.t-dd.dl;if(age<0||age>DLIFE)continue;DR[k*4]=dd.x;DR[k*4+1]=dd.y;DR[k*4+2]=age;DR[k*4+3]=dd.a*(1-Math.min(1,Math.max(0,(prog-P4+0.02)/0.02)));k++;}}
 /* シャボン玉の膜: 生成の章で、曼荼羅が2つ以上ある(宇宙が見えている)時だけ、ゆっくり現れて、ゆっくり消える */
 var stg=chapter(),tg=0,non=0;for(var q=0;q<NM;q++)if(on[q]&&rad[q]>0.05)non++;if(!off&&stg===3&&non>=2)tg=0.85;
-flA+=(tg-flA)*Math.min(1,dt*0.35);flT+=dt*(reduce?0.3:1)*(0.6+0.8*inten);}
+hush=hshD;flA+=(tg-flA)*Math.min(1,dt*0.35);flT+=dt*(reduce?0.3:1)*(0.6+0.8*inten);}
 function chapter(){return prog<0.012?0:prog<P1?1:prog<P2?2:prog<P3?3:prog<P4?4:prog<PW?5:prog<P7?6:prog<P8+GDS*0.8?7:8;}
 /* ===== 毎コマの更新 ===== */
 var slowF=0;
@@ -477,7 +477,7 @@ if(stMode==='x')stVel=[1,0,.12];else if(stMode==='y')stVel=[0,1,.12];else if(stM
 else stVel=chS<=2?[.2,.08,.5+.15*chS]:chS===3?(starN%2?[.1,1,.15]:[1,.1,.15]):chS===4?[.1,1,.2]:chS===5?[.2,.08,1]:chS===6?[.15,.05,2.4]:chS===7?[.6,.1,.1]:[.15,.05,-.8];
 var stMix=Math.min(1,vd*0.7),stGain=(reduce?0.25:1)*(0.65+0.7*inten);SVX+=(stVel[0]-SVX)*stMix;SVY+=(stVel[1]-SVY)*stMix;SVZ+=(stVel[2]-SVZ)*stMix;
 SKX+=SVX*0.012*stGain*vd;SKY+=SVY*0.012*stGain*vd;SKZ+=SVZ*0.02*stGain*vd;SKZ-=Math.floor(SKZ);
-gl.uniform4f(U.Sk,SKX,SKY,SKZ,SK);gl.uniform1f(U.As,KX);gl.uniform1f(U.Vt,PT);gl.uniform4fv(U.Dr,DR);gl.uniform4f(U.Fx,flA,flT,0,1);
+gl.uniform4f(U.Sk,SKX,SKY,SKZ,SK);gl.uniform1f(U.As,KX);gl.uniform1f(U.Vt,PT);gl.uniform4fv(U.Dr,DR);gl.uniform4f(U.Fx,flA,flT,0,1-0.3*hush);
 gl.uniform1f(U.W,reduce?vel*0.3:vel);gl.uniform1f(U.L,0.36+0.2*Ls+0.2*holdGlow);gl.uniform1fv(U.Rr,rrA);gl.uniform1fv(U.Pr,prA);gl.uniform1fv(U.Av,avA);gl.uniform1f(U.Fs,sig.sym*2);gl.uniform1f(U.Fv,fv);gl.uniform3fv(U.Bg,BG);
 gl.uniform3fv(U.Ca,CA);gl.uniform3fv(U.Cb,CB);gl.uniform3fv(U.Cc,CC);
 gl.uniform1f(U.O,pulseOn?Oe:0);gl.uniform1f(U.Sv,1.18+0.42*energy+0.25*holdGlow);gl.uniform1f(U.Fn,holdGlow);gl.uniform1f(U.Pt,Pt);gl.uniform1f(U.Ac,stage===4?Md:Math.min(1,sm));

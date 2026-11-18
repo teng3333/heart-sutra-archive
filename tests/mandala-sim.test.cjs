@@ -732,6 +732,44 @@ test('mandala drops: no drop falls in the finale (from completion onward), even 
   }
 });
 
+/* 静の一滴で曼荼羅が少し沈む(Fx.w。試作 v2.9 の 2026-11-18 の直し。その16) */
+function hushTrace(seed, len, cuts) {
+  const world = makeWorld(800, 600, { seed });
+  world.engine.setTrack(147, 't', 'a', null);
+  const a = world.M.readCues(JSON.stringify({ v: 1, t0: 1, t1: len - 1, level: 1, cuts }), len, world.M.CFG.cues);
+  world.engine.setAnalysis(a, 0);
+  const tr = [];
+  for (let f = 0; f <= len * 60; f++) {
+    world.engine.frame(f * 1000 / 60, f / (len * 60), false, f / 60);
+    tr.push({ t: f / 60, w: world.w.cap.Fx[3] });
+  }
+  return { world, tr };
+}
+
+test('mandala drops: a quiet drop dims the mandala (Fx.w below 1) and it is back to 1 within 5.5 s; a rising drop never dims', () => {
+  for (const seed of [1, 4]) {
+    const q = hushTrace(seed, 100, [[20, 1, 1, 0.55], [45, 1, 0, 0.05], [70, 1, 0, 0.08]]);
+    assert.strictEqual(JSON.stringify(q.world.engine.drops.map((d) => [d.t, d.rise])), '[[45,false]]');
+    const low = q.tr.filter((x) => x.w < 0.999);
+    assert.ok(low.length > 0, '静の水滴で Fx.w が1未満に下がる');
+    const min = Math.min(...low.map((x) => x.w));
+    assert.ok(min >= 0.7 - 1e-6 && min < 0.75, '最大3割まで沈む(最小 ' + min.toFixed(3) + ')');
+    assert.ok(low[0].t >= 45 - 1e-6, '落ちる前は沈まない(最初 ' + low[0].t.toFixed(2) + '秒)');
+    assert.ok(low[low.length - 1].t < 45 + 5.5, '5.5秒以内に1へ戻る(最後 ' + low[low.length - 1].t.toFixed(2) + '秒)');
+    for (const x of q.tr) if (x.t < 45 || x.t >= 45 + 5.5) assert.strictEqual(x.w, 1, x.t.toFixed(2) + '秒で Fx.w=1');
+    assert.strictEqual(q.world.w.nan, 0);
+  }
+  for (const seed of [1, 2]) {
+    const r = hushTrace(seed, 100, CUTS_A);
+    assert.strictEqual(JSON.stringify(r.world.engine.drops.map((d) => [d.t, d.rise])), '[[55,true]]');
+    assert.ok(r.tr.every((x) => x.w === 1), '盛の水滴では Fx.w は1のまま');
+  }
+  /* データの無い曲も1のまま */
+  const none = makeWorld(800, 600, { seed: 3 });
+  none.engine.setTrack(147, 't', 'a', null);
+  for (let f = 0; f <= 100 * 60; f += 7) { none.engine.frame(f * 1000 / 60, f / 6000, false, f / 60); assert.strictEqual(none.w.cap.Fx[3], 1); }
+});
+
 test('mandala glyph v2.9: every track number 1..2000 gets its own combination of parts', () => {
   const { M } = makeWorld();
   const seen = new Map();

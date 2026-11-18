@@ -50,7 +50,7 @@ var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecis
    Dr=(x,y,経過秒,強さ)。座標は画面の高さが1の単位なので、どの形の画面でも真円 */
 'float rh=0.;float glt=0.;vec2 rof=vec2(0.);for(int k=0;k<6;k++){vec4 d=Dr[k];if(d.w<.001)continue;vec2 dv=p-d.xy;float r=length(dv);float ag=d.z;'+
 'float fr=ag*mix(.10,.16,d.w);float x=r-fr;float wl=mix(72.,52.,d.w);float env=(x>0.?exp(-x*x*700.):exp(-x*x*mix(30.,18.,d.w)))*d.w*exp(-ag*.3)/sqrt(1.+r*4.)*smoothstep(0.,.08,ag);'+
-'float hh=sin(x*wl)*env;float sl=cos(x*wl)*env*wl*.012;vec2 nn=dv/max(r,1e-4);rof+=nn*sl*.016;'+
+'float hh=sin(x*wl)*env;float lnr=0.;for(int q=0;q<4;q++){float rq=fr-float(q)*mix(.055,.038,d.w);lnr+=step(0.,rq)*exp(-pow((r-rq)*mix(230.,180.,d.w),2.))*(1.-float(q)*.24);}glt+=lnr*d.w*exp(-ag*.33)*smoothstep(0.,.12,ag)*.85/(1.+r*1.2);float sl=cos(x*wl)*env*wl*.012;vec2 nn=dv/max(r,1e-4);rof+=nn*sl*.016;'+
 'rh+=hh;glt+=pow(max(0.,hh),1.6)*3.2*(.45+.55*max(0.,dot(nn,vec2(-.6,.8))))+exp(-r*r*2600.)*exp(-ag*7.)*d.w*.9;}'+
 'p+=rof;vec2 ps=p;float shd=1.;if(ey!=0.){shd=1.+clamp((hgt(p+vec2(-.006,.006))-hgt(p+vec2(.006,-.006)))*1.5,-.3,.3);p.x+=ey*(hgt(p)-.3);}p*=1.-.025*B;float r0=length(p);'+
 /* 大波: 中心から外へ進む一つの大きなうねり。通る所の模様を外へ押し出す */
@@ -114,7 +114,7 @@ var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecis
 /* 曼荼羅の表面に、水面の油膜のように薄く重ねる(明るい所ほど控えめ。終盤は Md で消える) */
 /* 油膜の幕: 曼荼羅を闇へ引かせ(Fx.w=曼荼羅の見え方)、油膜の内側は油膜だけを描く(混ぜない) */
 
-'col*=1.-max(0.,-rh)*.32;col+=vec3(.9,.95,1.)*min(glt,1.2)*.75*Fv;'+   /* 波紋: 谷はわずかに暗く、山の斜面に細い光 */   /* 波紋の斜面の、白銀の光と、わずかな陰 */
+'col*=Fx.w;col*=1.-max(0.,-rh)*.32;col+=vec3(.9,.95,1.)*min(glt,1.2)*.75*Fv;'+   /* 波紋: 谷はわずかに暗く、山の斜面に細い光 */   /* 波紋の斜面の、白銀の光と、わずかな陰 */
 'float rv=length(vec2(p.x/As,p.y));col*=(1.-.3*rv*rv*2.)*.94*shd;'+
 'gl_FragColor=vec4(col,1.);}';
 function sh(t,s){var x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x;}

@@ -11,6 +11,11 @@ var audio=null,btn=null,root=null,gc=null,gx=null,view=null,credit=null,crT=null
 var engine=null,on=false,raf=0,cur=null,breakNext=false;
 /* 段階2の試し: 手元のPC(localhost)で開いた時だけ、曲を別に取得して下読みし、それに合わせて動かす。本番では働かない */
 var TRIAL=location.hostname==='localhost';
+/* スマホ・タブレット(指で操作する端末)か。描くきめ細かさの上限を下げるのに使う */
+var COARSE=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
+/* 手元の試し(この Mac の localhost か、家の Wi-Fi の中の住所)の時だけ、住所の ?ms=1 などでスマホの倍率を上書きできる。本番では効かない */
+var LOCALTEST=/^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname);
+function phoneScale(){var s=M.CFG.phoneScale,m=LOCALTEST&&/[?&]ms=([0-9.]+)/.exec(location.search);if(m&&+m[1]>=0.5&&+m[1]<=3)s=+m[1];return s;}
 var hud=null,anaSeq=0,anaKey='',anaPre=null,failNext=false,heldT=0;
 var anaVoice=[],voice=[],vIdx=0,vLast=0,voiceLog=[],hudBase='',hudSec=-1,vShown='',anaSec=null,anaKind='',anaJSON='',usedStored=false;   // anaSec=大きな変わり目だけの切り替え(試し)
 var TAPKEY='ogs-mandala-taps',tapBox=null,tapBtn=null,tapCount=null;   // 歌いはじめの記録(聴きながら押す)。曲の番号ごとに、この端末に覚える   // 歌の切れ目(歌い出しの時刻の並び)と、光らせた記録
@@ -212,7 +217,8 @@ function start(){
       var gl=gc.getContext('webgl',{preserveDrawingBuffer:true});
       if(!gl)throw new Error('WebGL が使えません');
       engine=M.createEngine({gl:gl,gc:gc,gx:gx,credit:credit,crT:crT,crA:crA,marks:[crG],cfg:M.CFG,
-        dpr:window.devicePixelRatio||1,
+        /* スマホ・タブレットだけ、きめ細かさの上限を phoneScale(1.5倍)に下げる。PC はこれまでどおり */
+        dpr:COARSE?Math.min(window.devicePixelRatio||1,phoneScale()):(window.devicePixelRatio||1),
         /* 指で操作する端末(スマホ・タブレット)は、横向きでも正方形として扱う(試作と同じ) */
         square:!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches),
         onCut:function(c){if(M.CFG.trialFlash!=='cut')return;hudFlash();   // 場面が切り替わった(試しの時だけ起きる)

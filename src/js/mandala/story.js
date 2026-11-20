@@ -304,7 +304,7 @@ if(st<e.t-0.05||st>e.t+DLIFE+3){if(st<e.t-0.05)e.drops=null;continue;}
 if(!e.drops)e.drops=genDrops(e.rise,e.str);
 var ae=st-e.t;if(!e.rise&&ae>=0&&ae<5.5)hshD=Math.max(hshD,Math.min(1,ae/0.35)*(1-Math.max(0,(ae-2.8)/2.7)));for(j=0;j<e.drops.length&&k<6;j++){var dd=e.drops[j],age=st-e.t-dd.dl;if(age<0||age>DLIFE)continue;DR[k*4]=dd.x;DR[k*4+1]=dd.y;DR[k*4+2]=age;DR[k*4+3]=dd.a*(1-Math.min(1,Math.max(0,(prog-P4+0.02)/0.02)));k++;}}
 /* シャボン玉の膜: 生成の章で、曼荼羅が2つ以上ある(宇宙が見えている)時だけ、ゆっくり現れて、ゆっくり消える */
-var stg=chapter(),tg=0,non=0;for(var q=0;q<NM;q++)if(on[q]&&rad[q]>0.05)non++;if(!off&&stg===3&&non>=2)tg=0.85;
+var stg=chapter(),tg=0,non=0;for(var q=0;q<NM;q++)if(on[q]&&rad[q]>0.05)non++;if(!off&&stg===3&&non>=2&&(((track*2654435761)>>>16)&1))tg=0.85;   /* シャボンは、半分ほどの曲だけ(曲の番号で決まる。同じ曲なら毎回同じ) */
 hush=hshD;flA+=(tg-flA)*Math.min(1,dt*0.35);flT+=dt*(reduce?0.3:1)*(0.6+0.8*inten);}
 function chapter(){return prog<0.012?0:prog<P1?1:prog<P2?2:prog<P3?3:prog<P4?4:prog<PW?5:prog<P7?6:prog<P8+GDS*0.8?7:8;}
 /* ===== 毎コマの更新 ===== */

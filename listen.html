@@ -2652,14 +2652,32 @@
      PCは80枚・毎フレーム、触れる画面は36枚・30コマ/秒に抑える。動きを減らす設定の人には出さない。
      living-bg.js(自動生成)には触れず、別の canvas に描く */
   var gold = { cv: null, ctx: null, on: false, raf: 0, flakes: [], sparks: [], last: 0, w: 0, h: 0, dpr: 1, stopT: 0 };
+  /* 曼荼羅背景が入の間は、金箔を描かない(見えないのに描き続けていた。205 が落ちる見立て、docs/mandala/REPORT.md 追記35)。
+     入切は、index.js が html に付け外しする class 'mandala' で見る */
+  function goldHidden(){ return document.documentElement.classList.contains('mandala'); }
   function goldFor(t){
     if (reduceMotion) return;
     (contestCfg ? Promise.resolve(contestCfg) : loadContest()).then(function(c){
       if (current !== t) return;
       var fin = (c && c.finalists) || [];
-      if (t && fin.indexOf(Number(t.id)) >= 0) goldStart(); else goldStop();
+      if (t && fin.indexOf(Number(t.id)) >= 0 && !goldHidden()) goldStart(); else goldStop();
     }).catch(function(){});
   }
+  /* 曼荼羅を入にした時は、薄れを待たずにすぐ止める(隠れているので見た目は変わらない)。切に戻した時は、その曲が金箔の曲なら始め直す */
+  function goldHalt(){
+    gold.on = false; gold.stopT = 0;
+    if (gold.raf){ cancelAnimationFrame(gold.raf); gold.raf = 0; }
+    if (gold.cv){ gold.cv.classList.remove('on'); if (gold.ctx) gold.ctx.clearRect(0, 0, gold.cv.width, gold.cv.height); }
+  }
+  var goldWasHidden = goldHidden();
+  try {
+    new MutationObserver(function(){
+      var h = goldHidden();
+      if (h === goldWasHidden) return;
+      goldWasHidden = h;
+      if (h) goldHalt(); else goldFor(current);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
   function goldSize(){
     gold.dpr = Math.min(window.devicePixelRatio || 1, 2);
     gold.w = window.innerWidth; gold.h = window.innerHeight;

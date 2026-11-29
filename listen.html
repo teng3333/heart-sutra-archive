@@ -1184,6 +1184,14 @@
 
   function drawWaves(rgb){
     if (!wctx) return;
+    /* 曼荼羅を出している間は、波は隠れて見えない。それでも毎コマ描いていたので、
+       iPhone の余裕を削っていた(2026-11-29 高尾さん判断「止めて」)。
+       その間は描かず、絵の置き場も大きさ0にして手放す。曼荼羅を消せば、次のコマで元の大きさに戻して描く。
+       曼荼羅の間の録画は曼荼羅の画面だけを写すので、波は使っていない */
+    if (document.documentElement.classList.contains('mandala')){
+      if (wcv.width || wcv.height){ wcv.width = 0; wcv.height = 0; ww = 0; wh = 0; }
+      return;
+    }
     sizeWaves();
     wctx.clearRect(0, 0, ww, wh);
     if (audio.paused) return;

@@ -462,6 +462,11 @@
         <label><input type="radio" name="smQ" value="std"> <span>標準(1080px・6Mbps)</span></label>
         <label><input type="radio" name="smQ" value="low"> <span>低画質(720px・3Mbps)</span></label>
       </fieldset>
+      <fieldset id="smShapeBox" hidden>
+        <legend>形(曼荼羅の時だけ)</legend>
+        <label><input type="radio" name="smShape" value="square" checked> <span>正方形</span></label>
+        <label><input type="radio" name="smShape" value="wide" id="smWide"> <span>横長(16:9)</span></label>
+      </fieldset>
       <p class="shot-note" id="smEst"></p>
     </div>
     <p class="shot-note" id="smNote" hidden></p>
@@ -3177,12 +3182,14 @@
   }
 
   /* 下端の帯。持ち帰り画像と同じ体裁(暗い下地 → 曲名 ／ 作者 → OPEN GATE SUTRA) */
-  function vidBand(oc, size, t){
+  /* W は横幅(横長の動画の時だけ渡す。省けば正方形)。字の大きさと位置は高さ(size)で決め、左下に置く */
+  function vidBand(oc, size, t, W){
+    W = W || size;
     var top = size * 0.78, g = oc.createLinearGradient(0, top, 0, size);
     g.addColorStop(0, 'rgba(3,5,10,0)');
     g.addColorStop(0.45, 'rgba(3,5,10,.55)');
     g.addColorStop(1, 'rgba(3,5,10,.90)');
-    oc.fillStyle = g; oc.fillRect(0, top, size, size - top);
+    oc.fillStyle = g; oc.fillRect(0, top, W, size - top);
     var pad = Math.round(size * 0.068), y = size - pad;
     oc.textAlign = 'left'; oc.textBaseline = 'alphabetic';
     oc.shadowColor = 'rgba(3,5,10,.85)'; oc.shadowBlur = Math.round(size * 0.018);
@@ -3215,6 +3222,11 @@
     var isVideo = menuVal('smKind') === 'video';
     document.getElementById('smVideoOpts').hidden = !isVideo;
     document.getElementById('smKeyBox').hidden = !(isVideo && needsKey(current) && !hasPermit(current));
+    /* 形(正方形・横長)は、曼荼羅の時だけ選べる(2026-11-30 高尾さん)。窓が縦長の時は、横長の絵が無いので選べない */
+    var canWide = mandalaOn() && window.innerWidth > window.innerHeight;
+    document.getElementById('smShapeBox').hidden = !(isVideo && mandalaOn());
+    document.getElementById('smWide').disabled = !canWide;
+    if (!canWide) shotMenu.querySelector('input[name="smShape"][value="square"]').checked = true;
     document.getElementById('smGo').textContent = isVideo ? '録画を始める' : '保存する';
     var note = document.getElementById('smNote');
     if (isVideo){
@@ -3266,7 +3278,7 @@
   document.getElementById('smGo').addEventListener('click', function(){
     var kind = menuVal('smKind');
     if (kind !== 'video'){ menuClose(); saveShot(); return; }
-    var opt = { center: menuVal('smCenter'), q: menuVal('smQ') };
+    var opt = { center: menuVal('smCenter'), q: menuVal('smQ'), wide: mandalaOn() && menuVal('smShape') === 'wide' };
     if (!needsKey(current) || hasPermit(current)){ menuClose(); startVideo(opt); return; }
     var key = document.getElementById('smKey').value.trim(), t = current, go = document.getElementById('smGo');
     if (!key){ keyFail('キーを入れてください。'); return; }
@@ -3303,15 +3315,19 @@
   function startVideo(opt){
     if (vrec || !current || !CAN_CAPTURE) return;
     var q = VQ[opt.q] || VQ.high, size = q.px;
+    /* 横長(16:9)は曼荼羅の時だけ。高さは画質の px、横はその 16/9 倍(1080 → 1920) */
+    var vw = opt.wide ? Math.round(size * 16 / 9 / 2) * 2 : size;
     var lb = window.__livingBG;
     var r = vrec = {
-      t: current, q: q, size: size, chunks: [], recorder: null, tick: 0, pillTick: 0,
+      t: current, q: q, size: size, w: vw, h: size, chunks: [], recorder: null, tick: 0, pillTick: 0,
       prevCenter: lb ? lb.centerImage : null, boostBefore: boostNow, cors: false, hiddenPause: false,
       wake: null, out: document.createElement('canvas'), started: false
     };
     if (listeningMetrics) listeningMetrics.exportMode(true);
-    r.out.width = r.out.height = size;
+    r.out.width = vw; r.out.height = size;
     r.oc = r.out.getContext('2d');
+    /* 曼荼羅の間は、録画の間だけ、曼荼羅を動画の大きさ以上の細かさで描かせる(画面が小さくても、ぼやけないように) */
+    if (mandalaOn()){ try { window.__ogsMandala.beginRec(vw, size); } catch (e) {} }
     pillShow('準備中…', true);
     audio.pause();      // 表紙を作る間、聴いていた曲を止める(録画は頭から流し直す)
 
@@ -3417,16 +3433,20 @@
 
   function vidFrame(r, coverOnly){
     if (vrec !== r) return;
-    var oc = r.oc, size = r.size;
+    var oc = r.oc, size = r.size, W = r.w || size, side = (W - size) / 2;
     if (r.cover && (coverOnly || (r.coverUntil && performance.now() < r.coverUntil))){
-      oc.drawImage(r.cover, 0, 0, size, size);
+      /* 表紙は正方形のまま。横長の動画では、暗い地の真ん中に置く */
+      if (side){ oc.fillStyle = '#04060b'; oc.fillRect(0, 0, W, size); }
+      oc.drawImage(r.cover, side, 0, size, size);
       return;
     }
-    oc.fillStyle = '#04060b'; oc.fillRect(0, 0, size, size);
+    oc.fillStyle = '#04060b'; oc.fillRect(0, 0, W, size);
     if (mandalaOn()){
-      /* 曼荼羅の間: いまの曼荼羅の画面(中央の正方形)だけを写す */
-      try { window.__ogsMandala.paintLive(oc, size); } catch (e) {}
+      /* 曼荼羅の間: いまの曼荼羅の画面(正方形なら中央の正方形、横長なら中央の 16:9)と、最後に浮かぶ曲名を写す */
+      try { window.__ogsMandala.paintRec(oc, W, size); } catch (e) {}
     } else {
+    /* 横長の録画の途中で曼荼羅が切られた時は、既存の背景を真ん中の正方形に写す */
+    oc.save(); oc.translate(side, 0);
     vidLayer(oc, size, 'living-bg', 1, true, BRIGHT_BG);
     if (r.beastCanvas){
       var ba = vidBeastAlpha();
@@ -3440,8 +3460,9 @@
     }
     vidLayer(oc, size, 'waves', 1, false, BRIGHT_WAVE);
     if (gold.on) vidLayer(oc, size, 'goldLeaf', 1, false);
+    oc.restore();
     }
-    vidBand(oc, size, r.t);
+    vidBand(oc, size, r.t, W);
     /* 録画中に別の曲へ替わったら、そこで止める(別の曲を混ぜない) */
     if (current !== r.t) stopVideo('曲が変わったので、そこまでを保存しました');
   }
@@ -3475,6 +3496,7 @@
     var r = vrec; if (!r) return;
     r.stopping = true;
     clearInterval(r.tick); clearInterval(r.pillTick);
+    try { if (window.__ogsMandala && window.__ogsMandala.endRec) window.__ogsMandala.endRec(); } catch (e) {}   // 描く細かさを画面の分へ戻す
     audio.removeEventListener('ended', vidEnded);
     audio.removeEventListener('pause', vidPaused);
     audio.removeEventListener('play', vidPlayed);

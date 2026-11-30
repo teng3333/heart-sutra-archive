@@ -14,12 +14,13 @@ var TAU=M.TAU,mul=M.mul;
 var scale=Math.min(host.dpr||1,CFG.maxScale),NM=12,S=0,AR=1,KX=1,WN=0,SK=0,SKX=0,SKY=0,SKZ=0,SVX=0,SVY=0,SVZ=0,starN=0,PT=0;
 var reduce=!!host.reduce;
 var sbs=CFG.sbs,dep=CFG.depth,DZ=new Float32Array(12);
+var recS=0;   /* 録画の間だけの、描く細かさの下限(0=使わない)。setRecScale で決まる */
 /* 曼荼羅は画面いっぱい。横長かどうかは、描画先の縦横比から決まる(AR)。
    粉と字の canvas は、横は画面いっぱい、縦は短い辺の長さ(横長と正方形では試作と同じ。縦長では中央の正方形になる) */
 function rs(){var cw=gc.clientWidth,ch=gc.clientHeight||cw;S=cw;
 PT=0;   /* 縦長(試作 v2.5 の録画用)は、公開の画面では使わない。縦長の画面も、これまでどおり AR=1 で描く */
 AR=(sbs||host.square)?1:Math.max(1,Math.min(2.4,PT?ch/cw:cw/ch));KX=1+(AR-1)*0.75;   /* 画面の横縦比。正方形なら1、16:9なら約1.78。KXは横に広げる度合い */
-var sc2=scale,mp=CFG.maxPixels;if(cw*ch*sc2*sc2>mp)sc2=Math.sqrt(mp/(cw*ch));   /* 全画面が大きくても、描く点の数は約260万までに抑える */
+var sc2=scale,mp=CFG.maxPixels;if(cw*ch*sc2*sc2>mp)sc2=Math.sqrt(mp/(cw*ch));if(recS>0)sc2=Math.max(sc2,recS);   /* 全画面が大きくても、描く点の数は約260万までに抑える */
 gc.width=Math.round(cw*sc2);gc.height=Math.round(ch*sc2);if(sbs)S=S/2;gx.width=gc.width;gx.height=sbs?gc.height:Math.round(Math.min(cw,ch)*sc2);gl.viewport(0,0,gc.width,gc.height);}
 rs();
 /* ===== 曲の種: 配色の型と、結末の曼荼羅の設計図 ===== */
@@ -497,6 +498,9 @@ if(!(m>0))return null;return e.map(function(v){return Math.pow(v/m,1.6);});}
 return {
 frame:frame,
 resize:rs,
+/* 録画の間だけ、描く細かさ(画面の1ピクセルあたりの点の数)の下限を決める。0 で元へ戻す。
+   画面が小さくても、動画の大きさ以上の細かさで描くため。決めた直後に描き直す大きさを合わせる */
+setRecScale:function(s){recS=s>0?s:0;rs();},
 /* 画像用の絵。曼荼羅が完成して大波の前なら、正面を向いた完成の姿を W×W で描いて返す(描く所は、試作の shot() の2行そのまま。
    両脇の曼荼羅は写さない)。写したら、画面の大きさへ戻す(次のコマで画面を描き直す)。完成の前や大波の後は null(呼ぶ側が、その時の画面を写す) */
 shotPosed:function(W){

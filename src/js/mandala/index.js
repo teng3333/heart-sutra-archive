@@ -294,6 +294,62 @@ function paintShot(ctx,size){
   return paintLive(ctx,size)?'live':false;
 }
 
+/* ── 動画の録画(listen.html が呼ぶ) 2026-11-30 高尾さん ──
+   動画に写す範囲: 画面の曼荼羅から、動画と同じ縦横比の、いちばん大きな中央の範囲(画面の CSS ピクセルで返す) */
+function recCrop(aspect){
+  var cw=gc.clientWidth||1,ch=gc.clientHeight||1,w,h;
+  if(cw/ch>=aspect){h=ch;w=ch*aspect;}else{w=cw;h=cw/aspect;}
+  return {x:(cw-w)/2,y:(ch-h)/2,w:w,h:h,cw:cw,ch:ch};
+}
+/* 録画を始める時: 写す範囲が動画の大きさ(w×h)以上の細かさになるよう、描く細かさの下限を決める。画面が小さくても、ぼやけない */
+function beginRec(w,h){
+  if(!on||!engine||!engine.setRecScale)return false;
+  var c=recCrop(w/h);engine.setRecScale(Math.max(w/c.w,h/c.h));return true;
+}
+function endRec(){if(engine&&engine.setRecScale)engine.setRecScale(0);}
+/* 最後に浮かぶ曲名(クレジット)を、画面で見えているそのままの濃さ・位置で描く。
+   クレジットは画面の文字(HTML)なので、曼荼羅の絵には入っていない。文字は一字ずつ、画面での位置に置く */
+function creditText(ctx,el,ox,oy,f){
+  var cs=getComputedStyle(el),op=+cs.opacity;if(!(op>0.004))return;
+  var node=el.firstChild;if(!node||node.nodeType!==3||!node.data)return;
+  ctx.save();ctx.globalAlpha=op;ctx.fillStyle=cs.color;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font=(cs.fontWeight||'400')+' '+(parseFloat(cs.fontSize)*f)+'px '+cs.fontFamily;
+  var rg=document.createRange(),s=node.data,i;
+  for(i=0;i<s.length;i++){
+    if(/\s/.test(s[i]))continue;
+    rg.setStart(node,i);rg.setEnd(node,i+1);var r=rg.getClientRects()[0];if(!r||!r.width)continue;
+    /* 字の箱には、後ろの字間も入っている。字そのものの中心は、字間の半分だけ左 */
+    var ls=parseFloat(cs.letterSpacing)||0;
+    ctx.fillText(s[i],(r.left+(r.width-ls)/2-ox)*f,(r.top+r.height/2-oy)*f);
+  }
+  ctx.restore();
+}
+function paintCredit(ctx,ox,oy,f){
+  if(!credit)return;
+  var eye=credit.firstChild;if(!eye)return;
+  for(var k=eye.firstChild;k;k=k.nextSibling){
+    var cs=getComputedStyle(k),op=+cs.opacity;if(!(op>0.004))continue;
+    var b=k.getBoundingClientRect();if(!b.width||!b.height)continue;
+    if(k.tagName==='CANVAS'){ctx.save();ctx.globalAlpha=op;ctx.drawImage(k,(b.left-ox)*f,(b.top-oy)*f,b.width*f,b.height*f);ctx.restore();}
+    else if(!k.firstChild){ctx.save();ctx.globalAlpha=op;ctx.fillStyle=cs.backgroundColor;ctx.fillRect((b.left-ox)*f,(b.top-oy)*f,b.width*f,Math.max(1,b.height*f));ctx.restore();}   // 曲名と作者の間の細い線
+    else creditText(ctx,k,ox,oy,f);
+  }
+}
+/* 動画の1コマ: 曼荼羅(と粉・字)を w×h へ写し、クレジットを重ねる */
+function paintRec(ctx,w,h){
+  if(!on||!gc||!gc.width||!gc.height)return false;
+  var c=recCrop(w/h),k=gc.width/c.cw;
+  ctx.drawImage(gc,c.x*k,c.y*k,c.w*k,c.h*k,0,0,w,h);
+  if(gx&&gx.width&&gx.height){
+    /* 粉と字の canvas は、横は画面いっぱい、縦は短い辺の長さで、上下の中央にある */
+    var s=Math.min(c.cw,c.ch),top=(c.ch-s)/2,kx=gx.width/c.cw;
+    ctx.drawImage(gx,c.x*kx,(c.y-top)*kx,c.w*kx,c.h*kx,0,0,w,h);
+  }
+  var gb=gc.getBoundingClientRect();
+  try{paintCredit(ctx,gb.left+c.x,gb.top+c.y,w/c.w);}catch(e){}
+  return true;
+}
+
 function recording(){var p=document.getElementById('recPill');return !!(p&&!p.hidden);}
 
 function toggle(){
@@ -323,6 +379,7 @@ window.__ogsMandala={
   },
   toggle:toggle,
   paintShot:paintShot,paintLive:paintLive,
+  beginRec:beginRec,endRec:endRec,paintRec:paintRec,   // 動画の録画(正方形・横長)
   get on(){return on;},
   get chapter(){return on&&engine?engine.names[engine.chapter()]:null;},
   get info(){return on&&engine?{glyph:engine.glyphCode,el:engine.glyphEl,scale:engine.scale,state:engine.state}:null;},

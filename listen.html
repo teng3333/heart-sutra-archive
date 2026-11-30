@@ -229,7 +229,8 @@
   .shot-menu{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;
     background:rgba(4,6,11,.80);backdrop-filter:blur(5px)}
   .shot-panel{width:min(92vw,420px);box-sizing:border-box;padding:22px 22px 18px;
-    background:rgba(13,18,32,.96);border:1px solid var(--hair2);color:var(--washi)}
+    background:rgba(13,18,32,.96);border:1px solid var(--hair2);color:var(--washi);
+    max-height:calc(100dvh - 24px);overflow-y:auto}   /* 背の低い画面でも「録画を始める」まで届くように、中で巻ける(2026-11-30。英日併記で背が伸びた) */
   .shot-panel h2{font-family:var(--ja);font-weight:400;font-size:15px;letter-spacing:.2em;
     color:var(--washi-hi);margin:0 0 14px}
   .shot-panel fieldset{border:0;margin:0 0 14px;padding:0}
@@ -237,7 +238,7 @@
     text-transform:uppercase;color:var(--nibi);padding:0;margin-bottom:6px}
   .shot-panel label{display:block;font-family:var(--ja);font-size:13.5px;line-height:2;cursor:pointer}
   .shot-panel input[disabled]+span{opacity:.4}
-  .shot-panel .shot-note{font-family:var(--ja);font-size:12px;line-height:1.8;color:var(--nibi);margin:0 0 14px}
+  .shot-panel .shot-note{font-family:var(--ja);font-size:12px;line-height:1.8;color:var(--nibi);margin:0 0 14px;white-space:pre-line}   /* 英語と日本語を行で分ける(2026-11-30) */
   .shot-panel input.sm-key{display:block;width:100%;box-sizing:border-box;padding:8px 10px;margin:0 0 6px;
     background:rgba(4,6,11,.6);border:1px solid var(--hair2);border-radius:0;color:var(--washi-hi);
     font-family:var(--en);font-size:15px;letter-spacing:.14em;text-transform:uppercase}
@@ -251,7 +252,8 @@
   .shot-actions button.go{border-color:var(--shu);color:var(--washi-hi)}
   .rec-pill{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:8;display:flex;
     gap:12px;align-items:center;padding:7px 14px;background:rgba(13,18,32,.92);
-    border:1px solid var(--shu);color:var(--washi-hi);font-family:var(--ja);font-size:13px}
+    border:1px solid var(--shu);color:var(--washi-hi);font-family:var(--ja);font-size:13px;
+    max-width:calc(100vw - 32px);box-sizing:border-box}   /* 英日の長い知らせで、画面からはみ出さない(2026-11-30) */
   .rec-pill i{width:9px;height:9px;border-radius:50%;background:var(--shu);animation:recblink 1.2s infinite}
   .rec-pill.hold i{animation:none;opacity:.4}
   .rec-pill button{background:none;border:1px solid var(--hair2);color:var(--washi);
@@ -437,46 +439,47 @@
   <p class="art-full-hint">tap to close ／ タップで閉じる</p>
 </div>
 
-<div class="shot-menu" id="shotMenu" hidden role="dialog" aria-modal="true" aria-label="保存">
+<div class="shot-menu" id="shotMenu" hidden role="dialog" aria-modal="true" aria-label="Save ／ 保存">
   <div class="shot-panel">
-    <h2>保存</h2>
+    <h2>Save ／ 保存</h2>
     <fieldset>
-      <legend>形式</legend>
-      <label><input type="radio" name="smKind" value="image" checked> <span>画像として保存</span></label>
-      <label><input type="radio" name="smKind" value="video" id="smVideo"> <span>動画として保存</span></label>
+      <legend>Format ／ 形式</legend>
+      <label><input type="radio" name="smKind" value="image" checked> <span>Image ／ 画像として保存</span></label>
+      <label><input type="radio" name="smKind" value="video" id="smVideo"> <span>Video ／ 動画として保存</span></label>
     </fieldset>
     <div id="smVideoOpts" hidden>
       <fieldset id="smKeyBox" hidden>
-        <legend>動画保存のキー(投稿者の方)</legend>
-        <input type="text" id="smKey" class="sm-key" placeholder="OGS-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-label="動画保存のキー">
-        <p class="shot-note" id="smKeyMsg">この曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。</p>
+        <legend>Video key (for the artist) ／ 動画保存のキー(投稿者の方)</legend>
+        <input type="text" id="smKey" class="sm-key" placeholder="OGS-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-label="Video key ／ 動画保存のキー">
+        <p class="shot-note" id="smKeyMsg">Only people with the key issued at submission can save this track as video.
+この曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。</p>
       </fieldset>
       <fieldset>
-        <legend>中心の画像</legend>
-        <label><input type="radio" name="smCenter" value="jacket" id="smJacket" checked> <span>ジャケット</span></label>
+        <legend>Centre image ／ 中心の画像</legend>
+        <label><input type="radio" name="smCenter" value="jacket" id="smJacket" checked> <span>Artwork ／ ジャケット</span></label>
         <label><input type="radio" name="smCenter" value="an"> <span>AN</span></label>
       </fieldset>
       <fieldset>
-        <legend>画質</legend>
-        <label><input type="radio" name="smQ" value="high" checked> <span>高画質(1080px・12Mbps)</span></label>
-        <label><input type="radio" name="smQ" value="std"> <span>標準(1080px・6Mbps)</span></label>
-        <label><input type="radio" name="smQ" value="low"> <span>低画質(720px・3Mbps)</span></label>
+        <legend>Quality ／ 画質</legend>
+        <label><input type="radio" name="smQ" value="high" checked> <span>High ／ 高画質(1080px・12Mbps)</span></label>
+        <label><input type="radio" name="smQ" value="std"> <span>Standard ／ 標準(1080px・6Mbps)</span></label>
+        <label><input type="radio" name="smQ" value="low"> <span>Low ／ 低画質(720px・3Mbps)</span></label>
       </fieldset>
       <fieldset id="smShapeBox" hidden>
-        <legend>形(曼荼羅の時だけ)</legend>
-        <label><input type="radio" name="smShape" value="square" checked> <span>正方形</span></label>
-        <label><input type="radio" name="smShape" value="wide" id="smWide"> <span>横長(16:9)</span></label>
+        <legend>Shape (mandala only) ／ 形(曼荼羅の時だけ)</legend>
+        <label><input type="radio" name="smShape" value="square" checked> <span>Square ／ 正方形</span></label>
+        <label><input type="radio" name="smShape" value="wide" id="smWide"> <span>Wide ／ 横長(16:9)</span></label>
       </fieldset>
       <p class="shot-note" id="smEst"></p>
     </div>
     <p class="shot-note" id="smNote" hidden></p>
     <div class="shot-actions">
-      <button type="button" id="smCancel">閉じる</button>
-      <button type="button" class="go" id="smGo">保存する</button>
+      <button type="button" id="smCancel">Close ／ 閉じる</button>
+      <button type="button" class="go" id="smGo">Save ／ 保存する</button>
     </div>
   </div>
 </div>
-<div class="rec-pill" id="recPill" hidden role="status"><i aria-hidden="true"></i><span id="recText"></span><button type="button" id="recStop">途中で止める</button></div>
+<div class="rec-pill" id="recPill" hidden role="status"><i aria-hidden="true"></i><span id="recText"></span><button type="button" id="recStop">Stop ／ 途中で止める</button></div>
 
 <div id="beastVeil" aria-hidden="true"><img alt="" decoding="async"></div>
 <canvas id="waves" aria-hidden="true"></canvas>
@@ -3227,12 +3230,15 @@
     document.getElementById('smShapeBox').hidden = !(isVideo && mandalaOn());
     document.getElementById('smWide').disabled = !canWide;
     if (!canWide) shotMenu.querySelector('input[name="smShape"][value="square"]').checked = true;
-    document.getElementById('smGo').textContent = isVideo ? '録画を始める' : '保存する';
+    document.getElementById('smGo').textContent = isVideo ? 'Record ／ 録画を始める' : 'Save ／ 保存する';
     var note = document.getElementById('smNote');
     if (isVideo){
       var dur = isFinite(audio.duration) ? audio.duration : 0;
       var q = VQ[menuVal('smQ')] || VQ.high;
       document.getElementById('smEst').textContent =
+        /* 英語と日本語(2026-11-30。海外の投稿者のため) */
+        'Recording takes as long as the track' + (dur ? ' (' + fmtTime(dur) + ', about ' + Math.round(q.bps * dur / 8 / 1e6) + ' MB)' : '') +
+        '. Keep this tab open and in front — it pauses if you switch away. The track restarts from the beginning. A one-second cover opens the video, and the same image (PNG) is saved too.\n' +
         '録画は曲の長さと同じ時間がかかります' + (dur ? '(この曲は ' + fmtTime(dur) + '・保存サイズの目安 約' + Math.round(q.bps * dur / 8 / 1e6) + 'MB)' : '') +
         '。録画中は、このタブを開いたままにしてください。裏に回ると一時停止します。曲は頭から流し直します。動画の先頭に、球が完成した姿の表紙を約1秒入れ、同じ画像(PNG)も一緒に保存します。';
       note.hidden = true;
@@ -3246,8 +3252,8 @@
     note.hidden = canVideo;
     if (!canVideo){
       note.textContent = TOUCH
-        ? '動画はパソコンでのみ保存できます(スマホは背景が静止画のため)。'
-        : '動画は Chrome / Edge / Firefox で保存できます(このブラウザは録画の音を取り込めません)。';
+        ? 'Video can be saved on a computer only.\n動画はパソコンでのみ保存できます(スマホは背景が静止画のため)。'
+        : 'Video can be saved in Chrome, Edge or Firefox (this browser cannot record the sound).\n動画は Chrome / Edge / Firefox で保存できます(このブラウザは録画の音を取り込めません)。';
     }
     var jk = document.getElementById('smJacket');
     var hasArt = !!(current && current.artwork_url);
@@ -3256,7 +3262,7 @@
     shotMenu.querySelector('input[name="smKind"][value="image"]').checked = true;
     var keyEl = document.getElementById('smKey'), keyMsg = document.getElementById('smKeyMsg');
     keyEl.value = needsKey(current) ? savedKey(current) : '';
-    keyMsg.textContent = 'この曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。';
+    keyMsg.textContent = 'Only people with the key issued at submission can save this track as video.\nこの曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。';
     keyMsg.classList.remove('err');
     document.getElementById('smGo').disabled = false;
     menuRefresh();
@@ -3281,7 +3287,7 @@
     var opt = { center: menuVal('smCenter'), q: menuVal('smQ'), wide: mandalaOn() && menuVal('smShape') === 'wide' };
     if (!needsKey(current) || hasPermit(current)){ menuClose(); startVideo(opt); return; }
     var key = document.getElementById('smKey').value.trim(), t = current, go = document.getElementById('smGo');
-    if (!key){ keyFail('キーを入れてください。'); return; }
+    if (!key){ keyFail('Please enter the key.\nキーを入れてください。'); return; }
     go.disabled = true;
     fetch(API_BASE + '/api/video/redeem', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3294,15 +3300,15 @@
         KEY_PERMIT[t.id] = Date.now() + (res.j.expires_in || 1800) * 1000;
         menuClose(); startVideo(opt);
       } else if (res.status === 429){
-        keyFail('まちがいが続いたので、' + (res.j.retry_after_min || 15) + '分ほどあけてからお試しください。');
+        keyFail('Too many wrong tries. Please wait about ' + (res.j.retry_after_min || 15) + ' minutes.\nまちがいが続いたので、' + (res.j.retry_after_min || 15) + '分ほどあけてからお試しください。');
       } else if (res.status === 403){
-        keyFail('キーが合いません。投稿のときに表示されたキーを、もう一度ご確認ください。');
+        keyFail('The key does not match. Please check the key shown when you submitted.\nキーが合いません。投稿のときに表示されたキーを、もう一度ご確認ください。');
       } else {
-        keyFail('いまはキーを確認できません。しばらくしてからお試しください。');
+        keyFail('We cannot check the key right now. Please try again later.\nいまはキーを確認できません。しばらくしてからお試しください。');
       }
-    }).catch(function(){ keyFail('通信できませんでした。もう一度お試しください。'); });
+    }).catch(function(){ keyFail('Connection failed. Please try again.\n通信できませんでした。もう一度お試しください。'); });
   });
-  document.getElementById('recStop').addEventListener('click', function(){ stopVideo('途中で止めました'); });
+  document.getElementById('recStop').addEventListener('click', function(){ stopVideo('Stopped ／ 途中で止めました'); });
 
   /* ── 録画 ── */
   function pillShow(text, hold){
@@ -3328,7 +3334,7 @@
     r.oc = r.out.getContext('2d');
     /* 曼荼羅の間は、録画の間だけ、曼荼羅を動画の大きさ以上の細かさで描かせる(画面が小さくても、ぼやけないように) */
     if (mandalaOn()){ try { window.__ogsMandala.beginRec(vw, size); } catch (e) {} }
-    pillShow('準備中…', true);
+    pillShow('Preparing… ／ 準備中…', true);
     audio.pause();      // 表紙を作る間、聴いていた曲を止める(録画は頭から流し直す)
 
     /* 中心の絵。ジャケットは下ごしらえに少しかかるので、できるまで録り始めない */
@@ -3371,11 +3377,11 @@
     }).then(function(im){
       if (vrec !== r) return;
       if (im) r.beastCanvas = vidBeastMask(im, r.size);
-      if (current !== r.t){ stopVideo('曲が変わったので中止しました'); return; }
+      if (current !== r.t){ stopVideo('Track changed — cancelled ／ 曲が変わったので中止しました'); return; }
       if (r.cover) vidFrame(r, true);                           // 最初のコマを表紙にしておく
       var aStream;
       try { aStream = (audio.captureStream || audio.mozCaptureStream).call(audio); }
-      catch (e) { stopVideo('音を取り込めませんでした', true); return; }
+      catch (e) { stopVideo('Could not capture the sound ／ 音を取り込めませんでした', true); return; }
       var vStream = r.out.captureStream(VFPS);
       aStream.getAudioTracks().forEach(function(tr){ vStream.addTrack(tr); });
       var mime = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
@@ -3388,7 +3394,7 @@
       weatherBoost(true);
       r.pillTick = setInterval(function(){
         if (!boostNow) weatherBoost(true);     // 曲の途中でプレイヤーが元へ戻したら、また上げる
-        if (!r.hold) pillShow('録画中 ' + fmtTime(audio.currentTime) + ' / ' + fmtTime(audio.duration), false);
+        if (!r.hold) pillShow('REC ／ 録画中 ' + fmtTime(audio.currentTime) + ' / ' + fmtTime(audio.duration), false);
       }, 500);
       audio.addEventListener('ended', vidEnded);
       audio.addEventListener('pause', vidPaused);
@@ -3464,7 +3470,7 @@
     }
     vidBand(oc, size, r.t, W);
     /* 録画中に別の曲へ替わったら、そこで止める(別の曲を混ぜない) */
-    if (current !== r.t) stopVideo('曲が変わったので、そこまでを保存しました');
+    if (current !== r.t) stopVideo('Track changed — saved up to here ／ 曲が変わったので、そこまでを保存しました');
   }
 
   /* 再生と録画は、いつもいっしょに止まり、いっしょに動く。
@@ -3474,7 +3480,7 @@
     if (audio.ended || (isFinite(audio.duration) && audio.duration - audio.currentTime < 0.15)) return;   // 曲の終わり
     r.recorder.pause();
     r.hold = true;
-    pillShow(document.hidden ? '裏に回ったので一時停止中(戻ると再開します)' : '一時停止中', true);
+    pillShow(document.hidden ? 'Paused — come back to this tab to continue ／ 裏に回ったので一時停止中(戻ると再開します)' : 'Paused ／ 一時停止中', true);
   }
   function vidPlayed(){
     var r = vrec; if (!r || !r.recorder || r.recorder.state !== 'paused') return;
@@ -3490,7 +3496,7 @@
       audio.play().catch(function(){});
     }
   }
-  function vidEnded(){ stopVideo('保存しました'); }
+  function vidEnded(){ stopVideo('Saved ／ 保存しました'); }
 
   function stopVideo(msg, failed){
     var r = vrec; if (!r) return;
@@ -3528,7 +3534,7 @@
     if (listeningMetrics) listeningMetrics.exportMode(false);
     var type = (r.recorder && r.recorder.mimeType) || 'video/webm';
     if (!r.chunks.length){
-      pillShow('録画が空でした', true);
+      pillShow('Nothing was recorded ／ 録画が空でした', true);
       setTimeout(function(){ document.getElementById('recPill').hidden = true; }, 3200);
       return;
     }
@@ -3544,7 +3550,7 @@
         if (pb) setTimeout(function(){ download(pb, name.replace(/\.\w+$/, '') + '-cover.png'); }, 700);
       }, 'image/png');
     }
-    pillShow((r.msg || '保存しました') + (r.cover ? '(動画と表紙の画像)' : ''), true);
+    pillShow((r.msg || 'Saved ／ 保存しました') + (r.cover ? ' (video + cover ／ 動画と表紙の画像)' : ''), true);
     setTimeout(function(){ document.getElementById('recPill').hidden = true; }, 3200);
   }
 

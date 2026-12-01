@@ -1,0 +1,25 @@
+{
+  "_note": "第2回 OGS音楽コンテスト(2026-12)。時刻は日本時間(+09:00)。応募作は「open_at〜close_at に投稿された曲」(2026-11-30 高尾さん決定: 投稿の時刻で数える。夜中に first_id を入れなくてよいように)。first_id は空のままでよい。入れた時は、その番号より前の曲を数えない(前回と同じ働き)。主催者の曲などを外す時は exclude_ids に番号を入れる。",
+  "slug": "2026-12",
+  "round": 2,
+  "title_ja": "落ちる般若心経",
+  "title_en": "Falling Heart Sutra",
+  "_note_title_en": "英語の題は仮(2026-11-30)。決まったら title_en と gate.shelf と contest.html を差し替える",
+  "open_at": "2026-12-05T00:00:00+09:00",
+  "first_id": null,
+  "last_id": null,
+  "close_at": "2026-12-13T23:59:59+09:00",
+  "announce_at": null,
+  "exclude_ids": [],
+  "gate": {
+    "kanji": "落",
+    "en": "CONTEST",
+    "sub": [
+      "No. 2 · ENTRIES",
+      "2026 · 12"
+    ],
+    "shelf": "落 · 第2回 落ちる般若心経 · CONTEST No. 2"
+  },
+  "finalists": [],
+  "_note_gate": "聞き流し画面(listen.html)の門。応募作だけを流す。sub の「No. 2」は第2回の印(2026-11-30 高尾さん: 門にも第N回を出す)。finalists が空の間は、門「選」は出ない"
+}

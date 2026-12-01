@@ -1365,9 +1365,14 @@
   function rotReset(){ rot = { kind: 'none', until: 0, last: null }; }
   function isEntry(t){
     var c = contestCfg;
-    if (!c || !t || !c.first_id) return false;
+    if (!c || !t) return false;
     var id = Number(t.id), last = c.last_id ? Number(c.last_id) : Infinity;
-    return id >= Number(c.first_id) && id <= last && (c.exclude_ids || []).indexOf(id) < 0;
+    if (!(id <= last) || (c.exclude_ids || []).indexOf(id) >= 0) return false;
+    if (c.first_id && id < Number(c.first_id)) return false;
+    /* 2026-11-30: first_id が空の回(第2回〜)は、投稿の時刻(open_at〜close_at)で見る。時刻が分からない曲は数えない */
+    var at = Date.parse(t.submitted_at), open = Date.parse(c.open_at), close = Date.parse(c.close_at);
+    if (!c.first_id) return !isNaN(at) && !isNaN(open) && at >= open && (isNaN(close) || at <= close);
+    return isNaN(at) || isNaN(open) || at >= open;
   }
   /* 受賞・入選の判子。結果に載った12曲だけ、曲名の上に出す(2026-10-10 高尾さん) */
   var AWARD_RANK = [['優', '優勝', 'WINNER'], ['二', '準優勝', 'SECOND'], ['三', '第三位', 'THIRD']];
@@ -2097,13 +2102,15 @@
     return contestLoading;
   }
   function contestEntries(items, c){
-    var first = Number(c.first_id), last = c.last_id ? Number(c.last_id) : Infinity;
-    var close = Date.parse(c.close_at), skip = {};
+    /* 2026-11-30: 投稿の時刻(open_at〜close_at)でも数える。first_id が空の回(第2回〜)は、時刻だけで数える */
+    var first = c.first_id ? Number(c.first_id) : 0, last = c.last_id ? Number(c.last_id) : Infinity;
+    var close = Date.parse(c.close_at), open = Date.parse(c.open_at), skip = {};
+    if (!(first > 0) && isNaN(open)) return [];
     (c.exclude_ids || []).forEach(function(id){ skip[id] = 1; });
     return items.filter(function(t){
       if (!t || skip[t.id]) return false;
       var at = Date.parse(t.submitted_at);
-      return Number(t.id) >= first && Number(t.id) <= last && !isNaN(at) && at <= close;
+      return Number(t.id) >= first && Number(t.id) <= last && !isNaN(at) && at <= close && (isNaN(open) || at >= open);
     });
   }
 

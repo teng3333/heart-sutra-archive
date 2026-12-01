@@ -11,7 +11,8 @@
  *   を置き、この台本を読むだけ。次の回は JSON を1つ足して data-contest を変える。
  *
  * 応募作品の数え方:
- *   /api/archive(公開中の曲)のうち、曲番号が first_id 以上で、submitted_at が close_at までのもの。
+ *   /api/archive(公開中の曲)のうち、submitted_at が open_at〜close_at で、曲番号が first_id 以上のもの。
+ *   first_id が空の回は、時刻だけで数える(2026-11-30。第2回から。夜中に番号を入れなくてよいように)。
  *   始まりを日付でなく番号で区切るのは、告知の前に同じ日に入った主催者の曲を数えないため
  *   (2026-09 の回は #167 から。#164〜166 は同じ日付だが応募作ではない)。
  *   投稿から公開までは自動処理で数分〜数時間かかるので、数えられるのは「公開済みの応募作」。
@@ -113,16 +114,17 @@
   }
 
   function entriesOf(items, cfg) {
-    var first = Number(cfg.first_id);
+    /* 2026-11-30: 投稿の時刻(open_at〜close_at)でも数える。first_id が空の回(第2回〜)は、時刻だけで数える */
+    var first = cfg.first_id ? Number(cfg.first_id) : 0;
     var last = cfg.last_id ? Number(cfg.last_id) : Infinity;   // 締切後に最後の応募作の番号を入れる
-    var close = Date.parse(cfg.close_at);
-    if (!(first > 0) || isNaN(close)) return [];
+    var close = Date.parse(cfg.close_at), open = Date.parse(cfg.open_at);
+    if (isNaN(close) || (!(first > 0) && isNaN(open))) return [];
     var skip = {};
     (cfg.exclude_ids || []).forEach(function (id) { skip[id] = true; });
     return items.filter(function (t) {
       if (!t || !t.id || !t.title || !t.artist_name || skip[t.id]) return false;
       var at = Date.parse(t.submitted_at);
-      return Number(t.id) >= first && Number(t.id) <= last && !isNaN(at) && at <= close;
+      return Number(t.id) >= first && Number(t.id) <= last && !isNaN(at) && at <= close && (isNaN(open) || at >= open);
     });
   }
 

@@ -13,7 +13,7 @@ M.createRenderer=function(gl){
 var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n'+
 'uniform vec2 R;uniform float Z;uniform float T;uniform float B;uniform float P;uniform float W;uniform float L;uniform float Rp;uniform float O;uniform float Fs;uniform float Fv;uniform vec3 Bg;uniform vec3 Ca[12];uniform vec3 Cb[12];uniform vec3 Cc[12];uniform float Pt;uniform float Ac;uniform float Md;uniform vec2 Bw;uniform vec2 Gd;uniform vec4 Sk;uniform vec4 Dr[6];uniform vec4 Fx;uniform float As;uniform float Vt;uniform float Ey;uniform float Sb;uniform float Dz[12];uniform float Rr[12];uniform float Pr[12];uniform float Av[12];uniform float Sv;uniform float Fn;uniform vec4 Wp[12];uniform vec3 Q[9];uniform vec3 Qs;'+
-'uniform vec2 C[12];uniform vec2 An[12];uniform float A[12];uniform float G[12];uniform float H[12];uniform float Bm[12];uniform vec4 M1[12];uniform vec4 M2[12];uniform vec4 M3[12];uniform float Pf[12];'+
+'uniform vec2 C[12];uniform vec2 An[12];uniform float A[12];uniform float G[12];uniform float H[12];uniform float Bm[12];uniform vec4 M1[12];uniform vec4 M2[12];uniform vec4 M3[12];uniform float Pf[12];uniform float Tl;uniform vec3 Ts;uniform float Tn;uniform float Tr;uniform float Tz;uniform vec2 Tg;uniform vec2 Tv;'+
 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
 /* 星: 三つの層が違う速さで流れる。遠い星は小さく暗くゆっくり、近い星は大きく明るく速い。層ごとに少し違う速さで動くので奥行きが出る。
    sc=格子の細かさ th=星になる割合 sp=流れる速さ(画面の高さ/秒)。3D表示では、遠い層ほど奥へ寄せる */
@@ -52,21 +52,21 @@ var fs='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecis
 'float fr=ag*mix(.10,.16,d.w);float x=r-fr;float wl=mix(72.,52.,d.w);float env=(x>0.?exp(-x*x*700.):exp(-x*x*mix(30.,18.,d.w)))*d.w*exp(-ag*.3)/sqrt(1.+r*4.)*smoothstep(0.,.08,ag);'+
 'float hh=sin(x*wl)*env;float lnr=0.;for(int q=0;q<4;q++){float rq=fr-float(q)*mix(.055,.038,d.w);lnr+=step(0.,rq)*exp(-pow((r-rq)*mix(230.,180.,d.w),2.))*(1.-float(q)*.24);}glt+=lnr*d.w*exp(-ag*.33)*smoothstep(0.,.12,ag)*.85/(1.+r*1.2);float sl=cos(x*wl)*env*wl*.012;vec2 nn=dv/max(r,1e-4);rof+=nn*sl*.016;'+
 'rh+=hh;glt+=pow(max(0.,hh),1.6)*3.2*(.45+.55*max(0.,dot(nn,vec2(-.6,.8))))+exp(-r*r*2600.)*exp(-ag*7.)*d.w*.9;}'+
-'p+=rof;vec2 ps=p;float shd=1.;if(ey!=0.){shd=1.+clamp((hgt(p+vec2(-.006,.006))-hgt(p+vec2(.006,-.006)))*1.5,-.3,.3);p.x+=ey*(hgt(p)-.3);}p*=1.-.025*B;float r0=length(p);'+
+'p+=rof*(1.-Tl);vec2 ps=p;float shd=1.;if(ey!=0.){shd=1.+clamp((hgt(p+vec2(-.006,.006))-hgt(p+vec2(.006,-.006)))*1.5,-.3,.3);p.x+=ey*(hgt(p)-.3);}p*=1.-.025*B;float r0=length(p);'+
 /* 大波: 中心から外へ進む一つの大きなうねり。通る所の模様を外へ押し出す */
-'float bwd=r0-Bw.x;float bwv=Bw.y*exp(-bwd*bwd*30.);p*=1.-.2*bwv;'+
-'vec2 p0=p;'+
-'for(int j=0;j<9;j++){vec3 qq=Q[j];if(qq.z<.01)continue;vec2 dq=p-qq.xy;float tw=W*1.6*qq.z*exp(-length(dq)*Qs.x);float cs=cos(tw),sn=sin(tw);p=qq.xy+vec2(dq.x*cs-dq.y*sn,dq.x*sn+dq.y*cs);}'+
+'float bwd=r0-Bw.x;float bwv=Bw.y*exp(-bwd*bwd*30.);p*=1.-.2*bwv*(1.-Tl);'+
+'vec2 p0=p;'+   /* 2026-12-01 万華鏡の並び(試し): Tl=0〜1 の強さで、Ti 番の曼荼羅一つを、鏡で折り返した縦横の格子に並べる。ほかの曼荼羅は薄れ、揺らぎ・渦のねじれ・波紋のゆがみは止まり、多角形は辺を縦横にそろえる(形を崩さない)。Tv=(列のずれ, 行のずれ)。列は1つおきに上下逆へ、行は1つおきに左右逆へ、1枚ぶんずつすべる。Ts=並べる曼荼羅の番号(最大3つ。-1は無し), Tn=混ぜる種類の数(1なら1種類), Tr=基準の半径, Tz=大きさの倍率, Tg=斜めの傾き(遠近) */
+'for(int j=0;j<9;j++){vec3 qq=Q[j];if(qq.z<.01)continue;vec2 dq=p-qq.xy;float tw=W*1.6*qq.z*exp(-length(dq)*Qs.x)*(1.-Tl);float cs=cos(tw),sn=sin(tw);p=qq.xy+vec2(dq.x*cs-dq.y*sn,dq.x*sn+dq.y*cs);}'+
 'vec3 acc=vec3(0.);float ws=0.;float ln=0.;float wl=0.;float cov=0.;float rim=0.;float wr=P*.75;float w0=exp(-P*2.5);float lf=0.;float wg=step(1e-4,Bw.y);'+
-'for(int i=0;i<12;i++){float al=A[i];if(al<.003)continue;float fi=float(i);vec4 m1=M1[i];vec4 m2=M2[i];vec4 m3=M3[i];vec2 an=An[i];'+
-'vec2 q=p-C[i];vec4 wp=Wp[i];'+
+'for(int i=0;i<12;i++){float fi=float(i);float sx=abs(fi-Ts.x)<.5?0.:abs(fi-Ts.y)<.5?1.:abs(fi-Ts.z)<.5?2.:-1.;float tsel=sx>-.5?1.:0.;float al=A[i]*mix(1.,tsel,Tl);if(al<.003)continue;vec4 m1=M1[i];vec4 m2=M2[i];vec4 m3=M3[i];vec2 an=An[i];'+
+'vec2 q=p-C[i]*(1.-tsel*Tl);vec4 wp=Wp[i]*(1.-Tl);if(tsel*Tl>.001){float tk=tsel*Tl;q/=max(.3,1.+dot(Tg*tk,q));float tc=mix(2.5,max(Tr,.12)*Tz,tk);float tw2=2.*tc;vec2 qg=q;q.y+=Tv.x*tw2*(mod(floor((qg.x+tc)/tw2),2.)*2.-1.);q.x+=Tv.y*tw2*(mod(floor((qg.y+tc)/tw2),2.)*2.-1.);float pk=Tn>1.5?floor(h(floor((q+tc)/tw2)+vec2(3.7,1.3))*Tn*.999):0.;al*=mix(1.,abs(pk-sx)<.5?1.:0.,tk);q=abs(mod(q+tc,tw2)-tc);q*=mix(1.,max(An[i].y,.05)/max(tc,.05),tk);}if(al<.003)continue;'+
 /* 有機的な場面: 座標そのものをゆがめる。x=流体と煙のうねり, y=植物のつるのしなり, z=炎のゆらぎ, w=輪郭のにじみ */
 'if(wp.x>.002){vec2 s1=q*3.2+fi*7.;q+=wp.x*(vec2(n(s1+vec2(0.,T*.25)),n(s1+vec2(31.7,-T*.22)))-.5+.5*(vec2(n(s1*2.1+T*.3),n(s1*2.1+vec2(9.,-T*.3)))-.5));}'+
 'if(wp.z>.002){float fy=max(q.y+.25,0.);q.x+=wp.z*(n(vec2(q.x*6.+fi,q.y*4.-T*1.9))-.5)*(.5+3.*fy);q.y-=wp.z*.5*fy*n(vec2(q.x*4.,T*1.3+fi));}'+
 'float rc=length(q)+1e-4;float a=atan(q.y,q.x);'+
 'a+=wp.y*(sin(log(rc)*4.-T*1.2+fi)+.5*sin(log(rc)*9.+T*.8+fi*2.));'+
 'float sg=mod(fi,2.)*2.-1.;float N=m1.x;float b=Bm[i];'+
-'float s=6.2832/G[i];float d=rc*cos(mod(a+Pr[i],s)-.5*s)*1.14;float r=mix(rc,d,H[i]);'+
+'float s=6.2832/G[i];float d=rc*cos(mod(a+mix(Pr[i],.5*s,tsel*Tl),s)-.5*s)*1.14;float r=mix(rc,d,H[i]);'+
 'float rb=r*(1.-.05*b);'+
 'float cv=smoothstep(an.x-.004,an.x+.004,rb)*(1.-smoothstep(an.y-.004-wp.w*.14,an.y+.004,rb));'+
 'rim+=(1.-smoothstep(.0008,.003,abs(rb-an.y)))*al*smoothstep(.01,.05,an.y);'+
@@ -123,7 +123,7 @@ if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;
 gl.useProgram(pr);
 var bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 var lp=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
-var U={};['R','Z','T','B','P','W','L','Rp','O','Fs','Fv','Bg','Ca','Cb','Cc','Pt','Ac','Md','Bw','Gd','Sk','As','Vt','Dr','Fx','Ey','Sb','Dz','Rr','Pr','Av','Sv','Fn','Wp','Q','Qs','C','An','A','G','H','Bm','Pf','M1','M2','M3'].forEach(function(k){U[k]=gl.getUniformLocation(pr,k);});
+var U={};['R','Z','T','B','P','W','L','Rp','O','Fs','Fv','Bg','Ca','Cb','Cc','Pt','Ac','Md','Bw','Gd','Sk','As','Vt','Dr','Fx','Ey','Sb','Dz','Rr','Pr','Av','Sv','Fn','Wp','Q','Qs','C','An','A','G','H','Bm','Pf','M1','M2','M3','Tl','Ts','Tn','Tr','Tz','Tg','Tv'].forEach(function(k){U[k]=gl.getUniformLocation(pr,k);});
 return {U:U};
 };
 })();

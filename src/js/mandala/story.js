@@ -114,7 +114,7 @@ WT[o]=m===1?rnd(.05,.1):m===2?rnd(.08,.13):m===4?.02:0;WT[o+1]=m===3?rnd(.45,.95
 function setScene(k){scene=k;for(var i=0;i<NM;i++)organic(i);}
 var Q=new Float32Array(27),nq=1,qrot=0,qR=0,qRt=0,nextQ=10;
 function setQ(n){nq=n;qRt=n<=1?0:rnd(.19,.26);}
-var on=[],ht=[],pend=[],nextS=[],par=[],mt=[],fin=[];
+var on=[],ht=[],pend=[],nextS=[],par=[],mt=[],fin=[],tl=0,tlI=0,lkC=-1,snapF=0,tlC=0,tlTs=[-1,-1,-1],tlM=false,tlN=1,tlSh=[0,0,0],tlG=[0.7071,0.7071],tlZ=0,tlV=[0,0],tlD=[1,1],tlS=0,tlK=0,tvx=0,tvy=0;
 function rnd(a,b){return a+Math.random()*(b-a);}
 function pick(a){return a[Math.floor(Math.random()*a.length)];}
 function cl(x){return Math.max(0,Math.min(1,x));}
@@ -182,7 +182,7 @@ var ea=pre?(pre.lite?(c.e===undefined?eSlow:c.e):pre.e2[Math.min(pre.nF-1,Math.r
 var cmax=Math.max(2,Math.min(9,Math.round(2+7*cl(ea*1.7))));
 if(c.w>=0.55){                                          /* 大きな区切り: 向き・色・秩序と混沌・渦の数を入れ替える */
 dirT=(bias===0?(c.up?1:-1):bs)*rnd(0.8,1);setPal(palFor(lvl,Math.random));
-ordT=c.up?0:1;comShape=Math.random()<0.4?0:pick(SIDES);if(ordT<0.5)setScene(1+Math.floor(Math.random()*4));
+if(pre&&pre.lite){var kc=pre.cuts.indexOf(c);if(kc<=0)lkC=-1;var lk=!c.up?(lkC===2?0:2):(cutOrd(kc)?1:0);if(lk===0&&lkC===0)lk=1;lkC=lk;ordT=lk>=1?1:0;if(c.w>=0.95){snapF=1;tl=0;}}else ordT=c.up?0:1;   /* 2026-12-02: 見え方は3つ(0=崩れた絵, 1=整った並び, 2=静か: 大きな曼荼羅1つ)。静かになる所は静か、同じ見え方は続けない。w が 0.95 以上の切り替えは一瞬で変える */comShape=Math.random()<0.4?0:pick(SIDES);if(ordT<0.5)setScene(1+Math.floor(Math.random()*4));   /* 保存した下読み(本番)では、勢いがその曲の切り替えの中央値以上なら整った形(秩序)、下回れば崩す(混沌)。2026-12-01 案1 */
 setQ(pick(c.up?[2,3,3,4,5]:[1,1,2,3]));cnt=c.up?Math.max(cnt+2,Math.round(cmax*0.8)):Math.max(1,Math.round(cnt*0.5));}
 else if(c.w>=0.25){                                     /* 中くらい: どれか一つだけ */
 var kk=Math.floor(Math.random()*3);
@@ -192,7 +192,7 @@ else dirT=(bias===0?-(Math.sign(dirT)||1):bs)*rnd(0.6,1);
 if(Math.random()<0.35)setPal(palFor(lvl,Math.random));
 cnt+=(Math.random()<0.5?-1:1)*(1+Math.floor(Math.random()*2));}
 else{if(Math.random()<0.5)cnt+=(Math.random()<0.5?-1:1);else dirT=(bias===0?-(Math.sign(dirT)||1):bs)*rnd(0.5,1);}   /* 小さい: 数が一つ動くか、流れの向きが返るだけ */
-cnt=Math.max(1,Math.min(cmax,cnt));retarget();}
+if(pre&&pre.lite&&lkC===2)cnt=1;cnt=Math.max(1,Math.min(cmax,cnt));retarget();}
 /* 小節の頭: 混沌の間だけ、どれか一つの曼荼羅が形を変える */
 function onBar(){if(ordT>0.5)return;var l=[];for(var j=0;j<NM;j++)if(on[j])l.push(j);if(l.length)want(pick(l),Math.random()<0.3?0:pick(SIDES));}
 /* 「秩序へ」の始まり: 結末の構図と色を決める */
@@ -240,7 +240,7 @@ function syncPointers(t){bIdx=0;sIdx=0;cIdx=0;primed=false;if(!pre)return;if(pre
 kIdx=0;while(kIdx<pre.cuts.length&&pre.cuts[kIdx].t<t)kIdx++;kSnd=kIdx;rIdx=0;while(rIdx<pre.bars.length&&pre.bars[rIdx]<t)rIdx++;}
 /* 再生中: 下読みした結果を、いまの再生位置で引く。音が耳に届くまでの遅れも差し引く */
 /* 擬似の拍と、擬似の音量。曲を読んでいない時(デモ)と、「小さな下読み」の時に使う。
-   lvl=-1: デモ(これまでどおり)。lvl=0〜2: 小さな下読みの時。曲全体の激しさの段階に合わせて、勢いと数の上限の中心を上下させる */
+   lvl=-1: デモ(これまでどおり)。lvl=0〜2: 小さな下読みの時。曲全体の激しさの段階に合わせて、勢いと数の上限の中心を上下させる */ /* 2026-12-01 R3: 保存した下読み(本番)では、切り替えの勢いが1つ前の切り替えより上がったら整った形(秩序)、下がったら崩す(混沌)。最初の切り替えは崩す */function cutOrd(k){var cs=pre.cuts,ev=function(q){return q.e===undefined?0.3:q.e;};return k>0&&k<cs.length&&cs[k].up&&ev(cs[k])>ev(cs[k-1])?1:0;}   /* 静かになる切り替え(up=0)は、いつも崩す(2026-12-02) */
 function pseudo(dt,lvl){
 ph+=dt*bpm/60;if(Math.floor(ph)>pbeat){pbeat=Math.floor(ph);if(lvl>=0){lastBeatT=T;if(pbeat%4===0&&pre&&!pre.bars.length)barEv=true;}   /* 小節の頭を持たない下読みでは、擬似の拍の4拍ごとを小節の頭の代わりにする(切り替えの間の、小さな形の変化のため) */
 beat(pbeat%4===0?1:0.72);}
@@ -305,8 +305,8 @@ if(st<e.t-0.05||st>e.t+DLIFE+3){if(st<e.t-0.05)e.drops=null;continue;}
 if(!e.drops)e.drops=genDrops(e.rise,e.str);
 var ae=st-e.t;if(!e.rise&&ae>=0&&ae<5.5)hshD=Math.max(hshD,Math.min(1,ae/0.35)*(1-Math.max(0,(ae-2.8)/2.7)));for(j=0;j<e.drops.length&&k<6;j++){var dd=e.drops[j],age=st-e.t-dd.dl;if(age<0||age>DLIFE)continue;DR[k*4]=dd.x;DR[k*4+1]=dd.y;DR[k*4+2]=age;DR[k*4+3]=dd.a*(1-Math.min(1,Math.max(0,(prog-P4+0.02)/0.02)));k++;}}
 /* シャボン玉の膜: 生成の章で、曼荼羅が2つ以上ある(宇宙が見えている)時だけ、ゆっくり現れて、ゆっくり消える */
-var stg=chapter(),tg=0,non=0;for(var q=0;q<NM;q++)if(on[q]&&rad[q]>0.05)non++;if(!off&&stg===3&&non>=2&&(((track*2654435761)>>>16)&1))tg=0.85;   /* シャボンは、半分ほどの曲だけ(曲の番号で決まる。同じ曲なら毎回同じ) */
-hush=hshD;flA+=(tg-flA)*Math.min(1,dt*0.35);flT+=dt*(reduce?0.3:1)*(0.6+0.8*inten);}
+var stg=chapter(),tg=0,non=0;for(var q=0;q<NM;q++)if(on[q]&&rad[q]>0.05)non++;if(!off&&stg===3&&non>=2&&ordT<0.5&&(((track*2654435761)>>>16)&1))tg=0.85;   /* 2026-12-01: 崩れた区間だけ出す(整った並びの間は引く) */   /* シャボンは、半分ほどの曲だけ(曲の番号で決まる。同じ曲なら毎回同じ) */
+hush=hshD;flA+=(tg-flA)*Math.min(1,dt*0.35);flT+=dt*(reduce?0.3:1)*(1.5+2*inten);   /* 2026-12-01: 流れを約2.5倍に(出ている時の動きを増やす) */}
 function chapter(){return prog<0.012?0:prog<P1?1:prog<P2?2:prog<P3?3:prog<P4?4:prog<PW?5:prog<P7?6:prog<P8+GDS*0.8?7:8;}
 /* ===== 毎コマの更新 ===== */
 var slowF=0;
@@ -376,8 +376,8 @@ nq=sig.cen.length;}
 else{Pt=0;dirT=0;if(!ordInit)beginOrder();nq=sig.cen.length;}
 var t3=stage===3?(pr2-P3)/(P4-P3):0;
 if(stage===3&&beatNow)nStep++;
-orgF+=(((stage===2&&ordT<0.5)?1:(stage===1?0.45:0))-orgF)*Math.min(1,vd*0.9);
-ord+=(ordT-ord)*Math.min(1,vd*0.8);
+orgF+=(((stage===2&&ordT<0.5)?1:(stage===1?0.45:0))-orgF)*(snapF?1:Math.min(1,vd*0.9));
+ord+=(ordT-ord)*(snapF?1:Math.min(1,vd*0.8));var tlT=(pre&&pre.lite&&stage===2&&ordT>0.5&&lkC!==2&&!ordInit&&!reduce)?1:0;if(tlT&&tl<0.02){var oj=[];for(var jj=0;jj<NM;jj++)if(on[jj])oj.push(jj);if(oj.length)tlI=oj[0];tlTs=[oj.length?oj[0]:-1,-1,-1];tlM=oj.length>=2&&Math.random()<0.5;if(tlM){tlTs[1]=oj[1];if(oj.length>=3)tlTs[2]=oj[2];}tlN=tlM?(oj.length>=3?3:2):1;tlSh=[comShape,pick([0].concat(SIDES)),pick([0].concat(SIDES))];var gd=Math.floor(Math.random()*4)*Math.PI/2+Math.PI/4;tlG=[Math.cos(gd),Math.sin(gd)];tlZ=0;tlS=0;tlC=0;tlK=Math.random()<0.5?0:1;}if(tl>0.5){tlS+=vd;if(tlS>=3.2){tlS-=3.2;tlV[tlK]=Math.round(tlV[tlK]+tlD[tlK]);tlK=1-tlK;tlD[tlK]=Math.random()<0.5?-1:1;tlC++;if(tlC%2===0){var shs=[0].concat(SIDES);comShape=pick(shs.filter(function(v){return v!==comShape;}));tlSh=[comShape,pick(shs),pick(shs)];for(var rq=0;rq<3;rq++)if(tlTs[rq]>=0)recolor(tlTs[rq],false);}}}   /* 2026-12-02: 2回すべるごと(約6.4秒)に、形をなめらかに変え、色も移す(同じ柄が長く続かないように) */var tmv=Math.min(1,tlS/1.6),tme=tmv*tmv*(3-2*tmv),tvx=tlV[0]+(tlK===0?tlD[0]*tme:0),tvy=tlV[1]+(tlK===1?tlD[1]*tme:0);tl+=(tlT-tl)*(snapF?1:Math.min(1,vd*0.7));if(tl<0.001)tl=0;if(tl>0)tlZ+=vd;var tzz=1+0.28*Math.sin(tlZ*6.2832/11),tga=0.55*(0.5-0.5*Math.cos(tlZ*6.2832/16));   /* 大きさは11秒で一巡、傾きは16秒で平ら→斜め→平ら */
 
 var sm=0,nOn=0,rank=[],mem=[0,0,0,0,0,0,0,0,0],j;
 qR+=(qRt-qR)*Math.min(1,vd*0.8);qrot+=vd*0.05*(1+2*kick);
@@ -403,16 +403,16 @@ if(stage===1&&i===0)radT[0]=0.08+1.27*ease((pr2-P1)/(P2-P1));
 if(stage===3){var sp3=sig.slots[i],F3=sig.fin[sp3.cls],ti=ease((t3-sp3.ord*0.05)/0.55),o4=i*4;
 tiA[i]=ti;
 if(ti>0){var kq=Math.min(1,vd*2.2);prA[i]+=(upP(prA[i],sig.sym>8?6:sig.sym)-prA[i])*kq;morph(i,kq*ti,beatNow||noBeat||Math.random()<vd*3);}}
-rad[i]+=(radT[i]-rad[i])*Math.min(1,vd*(on[i]?1.5:(stage===3?3.2:2.4)));
+if(snapF&&!on[i])al[i]=0;rad[i]+=(radT[i]-rad[i])*(snapF&&on[i]?1:Math.min(1,vd*(on[i]?1.5:(stage===3?3.2:2.4))));   /* 一瞬の切り替えでは、消える曼荼羅は縮めずに、その場で見えなくする(大きさは見えないまま戻る) */
 if(on[i]){bof[i]*=Math.exp(-vd*1.6);nOn++;rank[i]=mem[i%nq]++;
 if(stage===2){
-if(ordT>0.5){want(i,comShape);}
+if(ordT>0.5){var sk=tlM?tlTs.indexOf(i):-1;want(i,sk>0?tlSh[sk]:comShape);}
 else if(!cutMode&&due(nextS[i],false)){want(i,Math.random()<0.3?0:pick(SIDES));nextS[i]=T+rnd(2.5,9)*tf;}}
 if(pend[i]>0&&hm[i]<0.03){gn[i]=pend[i];pend[i]=0;ht[i]=1;}
-hm[i]+=(ht[i]-hm[i])*Math.min(1,vd*1.6);}
+hm[i]+=(ht[i]-hm[i])*(snapF?1:Math.min(1,vd*1.6));}
 else if(al[i]>0){mf[i]+=(1-mf[i])*Math.min(1,vd*2.2);if(rad[i]<0.012){al[i]=0;rad[i]=0;}}
 sm+=al[i];
-an[i*2]=-1;an[i*2+1]=rad[i]*(1+0.04*pul[i]);
+an[i*2]=-1;an[i*2+1]=rad[i]*(1+(pulseOn?0.04*pul[i]:0));   /* 2026-12-01: 拍ごとの大きさの伸び縮みも、pulseOn(既定で切)に従わせる。曲と合わない振動に見えるため */
 if(stage===3){var s3=sig.slots[i],tj=ease((t3-s3.ord*0.05)/0.55);if(s3.r1>0&&tj>0)an[i*2]=s3.r1*tj;}}
 var flow=0.08+2.5*Math.pow(inten,1.6);                /* 静かな所はほとんど止まり、激しい所は一気に流れる */
 Z+=vd*vel*speed*flow*(1+(pulseOn?0.3*Bs:0));if(stage===3)Z+=vd*0.1*ease(t3*2);
@@ -457,8 +457,8 @@ BMF[i]=0.3*mv*(0.5+0.5*Math.sin(tF*0.6+sp.cx*9+sp.cy*13));}   /* 同じ中心の
 if(stage===3&&ordInit){   /* 色はいきなり替えない。形が整っていくのと同じ歩みで、少しずつ結末の色に染まる */
 var cw=ease(t3/0.92);for(i=0;i<36;i++){CA[i]=SA[i]+(TA[i]-SA[i])*cw;CB[i]=SB[i]+(TB[i]-SB[i])*cw;CC[i]=SC[i]+(TC[i]-SC[i])*cw;}
 for(i=0;i<3;i++)BG[i]=SG[i]+(sig.pal.bg[i]-SG[i])*cw;}
-else{var cq=Math.min(1,vd*0.9);for(i=0;i<36;i++){CA[i]+=(TA[i]-CA[i])*cq;CB[i]+=(TB[i]-CB[i])*cq;CC[i]+=(TC[i]-CC[i])*cq;}
-for(i=0;i<3;i++)BG[i]+=(sig.pal.bg[i]-BG[i])*Math.min(1,vd*0.6);}
+else{var cq=snapF?1:Math.min(1,vd*0.9);for(i=0;i<36;i++){CA[i]+=(TA[i]-CA[i])*cq;CB[i]+=(TB[i]-CB[i])*cq;CC[i]+=(TC[i]-CC[i])*cq;}
+for(i=0;i<3;i++)BG[i]+=(sig.pal.bg[i]-BG[i])*(snapF?1:Math.min(1,vd*0.6));}snapF=0;
 var fv=stage===0?ease(pr2/P1):(stage===4?1-ease((pr2-P8)/GDS):1);
 var energy=cl((eSlow-0.25)*2.2);
 var holdGlow=stage===4?ease((pr2-P4)/0.012)*(1-ease((pr2-P6)/0.02)):0;
@@ -481,7 +481,7 @@ SKX+=SVX*0.012*stGain*vd;SKY+=SVY*0.012*stGain*vd;SKZ+=SVZ*0.02*stGain*vd;SKZ-=M
 gl.uniform4f(U.Sk,SKX,SKY,SKZ,SK);gl.uniform1f(U.As,KX);gl.uniform1f(U.Vt,PT);gl.uniform4fv(U.Dr,DR);gl.uniform4f(U.Fx,flA,flT,0,1-0.3*hush);
 gl.uniform1f(U.W,reduce?vel*0.3:vel);gl.uniform1f(U.L,0.36+0.2*Ls+0.2*holdGlow);gl.uniform1fv(U.Rr,rrA);gl.uniform1fv(U.Pr,prA);gl.uniform1fv(U.Av,avA);gl.uniform1f(U.Fs,sig.sym*2);gl.uniform1f(U.Fv,fv);gl.uniform3fv(U.Bg,BG);
 gl.uniform3fv(U.Ca,CA);gl.uniform3fv(U.Cb,CB);gl.uniform3fv(U.Cc,CC);
-gl.uniform1f(U.O,pulseOn?Oe:0);gl.uniform1f(U.Sv,1.18+0.42*energy+0.25*holdGlow);gl.uniform1f(U.Fn,holdGlow);gl.uniform1f(U.Pt,Pt);gl.uniform1f(U.Ac,stage===4?Md:Math.min(1,sm));
+gl.uniform1f(U.O,pulseOn?Oe:0);gl.uniform1f(U.Tl,tl);gl.uniform3f(U.Ts,tlTs[0],tlTs[1],tlTs[2]);gl.uniform1f(U.Tn,tlN);gl.uniform1f(U.Tr,tlI>=0?rad[tlI]:0.3);gl.uniform1f(U.Tz,tzz);gl.uniform2f(U.Tg,tlG[0]*tga,tlG[1]*tga);gl.uniform2f(U.Tv,tvx,tvy);gl.uniform1f(U.Sv,1.18+0.42*energy+0.25*holdGlow);gl.uniform1f(U.Fn,holdGlow);gl.uniform1f(U.Pt,Pt);gl.uniform1f(U.Ac,stage===4?Md:Math.min(1,sm));
 gl.uniform3fv(U.Q,Q);gl.uniform3f(U.Qs,nq>1?4.6:2.2,nq>1?0.11:0.2,nq>1?90:26);
 gl.uniform2fv(U.C,cs);gl.uniform2fv(U.An,an);gl.uniform1fv(U.A,al);gl.uniform1fv(U.G,gn);gl.uniform1fv(U.H,hm);gl.uniform1fv(U.Pf,PF);gl.uniform1fv(U.Bm,BmU);
 for(i=0;i<48;i++){WP[i]+=(WT[i]-WP[i])*Math.min(1,vd*1.1);WU[i]=reduce?0:WP[i]*orgF*(0.45+0.9*inten);}
@@ -527,7 +527,7 @@ names:NAMES,
 get glyphCode(){return GL.code;},
 /* 水滴の予定(時刻・盛り上がりか・強さ)と、背景の膜の量。確認と検査のための読むだけの口(試作には無い) */
 get drops(){return RV.filter(function(e){return !e.manual;}).map(function(e){return {t:e.t,rise:e.rise,str:e.str};});},get film(){return flA;},get glyphEl(){return GL.el;},get scale(){return scale;},
-get state(){return {Z:Z,rr0:rrA[0],prog:prog,ordInit:ordInit,finInit:finInit,lay:sig.lay,pal:sig.pal.n,AR:AR,KX:KX,WN:WN,
+get state(){return {Z:Z,rr0:rrA[0],prog:prog,ordT:ordT,tl:tl,ordInit:ordInit,finInit:finInit,lay:sig.lay,pal:sig.pal.n,AR:AR,KX:KX,WN:WN,
 wings:(sig.slots||[]).filter(function(q){return q.wing;}).length,px:[gc.width,gc.height,gx.width,gx.height],star:[SKX,SKY,SKZ],P:[P1,P2,P3,P4,P5,PW,P6,P7,P8,PC]};}
 };
 };

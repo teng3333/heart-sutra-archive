@@ -626,6 +626,31 @@ test('mandala colour: a pop track uses only vivid palettes, other tracks only ca
   assert.strictEqual(world.w.nan, 0);
 });
 
+/* ── 色合い: 五行のある曲は、五行の型(2026-12-02 高尾さん決定)。ジャンルのポップより五行を優先 ── */
+
+test('mandala colour: a track with five_elements uses its element family, even when it is a pop track', () => {
+  const world = makeWorld(600, 600);
+  const fam = {}; for (const P of world.M.CFG.palettes) fam[P.n] = P.fam;
+  const KEYS = ['wood', 'fire', 'earth', 'metal', 'water'];
+  const mean = world.M.CFG.fiveMean;
+  for (let k = 0; k < 5; k++) {
+    // 平均の形に、k 番目の行だけ大きく飛び出させた曲(土のように平均の小さい行でも、その型になる)
+    const five = {}; KEYS.forEach((key, i) => { five[key] = i === k ? mean[i] * 2.2 : mean[i]; });
+    for (const pop of [false, true]) {
+      world.engine.setTrack(7 + k, 't', 'a', five, pop);
+      world.engine.resetClock(0);
+      const used = new Set(playThrough(world, 40).rows.map((r) => r.pal));
+      assert.ok(used.size >= 1);
+      for (const n of used) assert.strictEqual(fam[n], k, KEYS[k] + ' の曲は、その型の色だけ(' + n + ', pop=' + pop + ')');
+    }
+  }
+  // 五行の無い曲は、これまでどおり以前の11組(うち落ち着いた6組は水と共用)
+  world.engine.setTrack(11, 't', 'a', null, false);
+  world.engine.resetClock(0);
+  for (const n of new Set(playThrough(world, 40).rows.map((r) => r.pal))) assert.ok(fam[n] === undefined || fam[n] === 4, '五行の無い曲は、以前の11組だけ(' + n + ')');
+  assert.strictEqual(world.w.nan, 0);
+});
+
 /* ── 見えている曼荼羅が、1コマで点に縮まない(2026-11-15 の直し) ──
    以前は、縮んで消える途中の曼荼羅を呼び戻す時に作り直していたので、見えている曼荼羅が1コマで点になり、色も変わった
    (「秩序へ」に入る瞬間などに、擬似の拍で約7%)。下の種のうち、11〜150 は、直す前に実際に飛んだ種。 */

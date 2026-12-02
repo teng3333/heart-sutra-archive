@@ -26,12 +26,12 @@ rs();
 /* ===== 曲の種: 配色の型と、結末の曼荼羅の設計図 ===== */
 /* 顔料の色。鮮やかな虹色をやめ、岩絵具に近い深い色を5色ずつ。最後の一色は余白の地色 */
 function hx(s){return [parseInt(s.slice(1,3),16)/255,parseInt(s.slice(3,5),16)/255,parseInt(s.slice(5,7),16)/255];}
-var PALS=CFG.palettes.map(function(P){return {n:P.n,c:P.c.slice(),bg:P.bg,heat:P.heat};});
+var PALS=CFG.palettes.map(function(P){return {n:P.n,c:P.c.slice(),bg:P.bg,heat:P.heat,fam:P.fam};});
 /* 色合い。標準は落ち着いた色(温度0と1)。ポップな曲だけ華やかな色(温度2)。
    ポップかどうかは、曲のジャンルの組で決める(index.js が config.js の popGroups と見比べて、setTrack に渡す) */
 var popOn=!!CFG.pop;   /* いまの曲を華やかな色にするか。setTrack で曲ごとに決まる */
 function popNow(){return popOn;}
-function palFor(level,rf){var pop=popNow(),l=PALS.filter(function(P){return pop?P.heat===2:P.heat<=1;});return l[Math.floor(rf()*l.length)];}
+function palFor(level,rf){var e=elIn;if(e){if(!FAMP){FAMP=[[],[],[],[],[]];PALS.forEach(function(P){if(P.fam!=null)FAMP[P.fam].push(P);});}var sc=e.map(function(v,i){return v/Math.pow(FMEAN[i],1.6);}),o=[0,1,2,3,4].sort(function(a,b){return sc[b]-sc[a];}),F=FAMP[o[0]],P=F[Math.floor(rf()*F.length)];if(!(sc[o[1]]>=0.6*sc[o[0]]))return P;var A=FAMP[o[1]],Q=A[Math.floor(rf()*A.length)];return {n:P.n,mix:Q.n,c:[P.c[0],P.c[1],Q.c[Math.floor(rf()*3)],P.c[3],P.c[4]],bg:P.bg,heat:P.heat,fam:P.fam};}var pop=popNow(),l=PALS.filter(function(P){return (P.fam==null||P.fam===4)&&(pop?P.heat===2:P.heat<=1);});return l[Math.floor(rf()*l.length)];}var FAMP=null,FMEAN=CFG.fiveMean;/* 五行のある曲: 全曲の平均(FMEAN、2026-12-02 の187曲)よりいちばん飛び出している行の型から選び、二番目に飛び出している行が近ければ(6割以上)、その型の色を1つ混ぜる。無い曲は、これまでどおり温度で選ぶ */
 PALS.forEach(function(P){P.c=P.c.map(hx);P.bg=hx(P.bg);});
 /* 結末の曼荼羅を組む。軸の数(1・3・4・5・6・8)、帯の幅、中心の厚み、間に入る小さな曼荼羅の有無まで、曲ごとに変わる。
    level=曲の勢い(0静か 1中間 2華やか)。静かな曲は軸が少なく、華やかな曲は軸が多い */

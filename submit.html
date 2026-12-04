@@ -142,6 +142,9 @@
     text-transform:uppercase;color:var(--nibi);line-height:2}
 
   /* ── 動画保存の設定(2026-10-13 高尾さん指示)── */
+  .contest-note{border:1px solid var(--shu,#c4473a);background:rgba(13,18,32,.6);padding:14px 18px;margin:0 0 24px;
+    font-size:14px;line-height:1.8;white-space:pre-line}
+  .contest-note a{color:inherit}
   .vpolicy{border:1px solid var(--hair);background:rgba(13,18,32,.6);padding:24px 22px;margin:0 0 28px;min-width:0}
   .vpolicy legend{font-family:var(--ui);font-size:10px;letter-spacing:.2em;text-transform:uppercase;
     color:var(--nibi);padding:0 8px}
@@ -303,6 +306,9 @@
   <h2>Cross the gate.</h2>
   <p class="sub-ja">門を渡る — あなたの般若心経を、この家に</p>
 
+  <!-- コンテストの期間の案内(2026-11-30)。いまの回(contests/current.json)の締切までだけ出す。文言は回の設定から作る -->
+  <p class="contest-note" id="contestNote" hidden></p>
+
   <form id="submit-form" novalidate>
     <!-- 必須は音源・曲名・作者名の3つだけ。
          音源はOGSが預かって世界に流すものなので、ここが本体。
@@ -420,24 +426,24 @@
       <label class="vopt">
         <input type="radio" name="video_policy" value="open">
         <span><span class="vt">Anyone <span class="ja">誰でも</span></span>
-          <span class="vd">OGS の動画保存機能を、誰でも使えます。</span></span>
+          <span class="vd">Anyone can use OGS's video feature for this track. <span class="ja-line">OGS の動画保存機能を、誰でも使えます。</span></span></span>
       </label>
       <label class="vopt">
         <input type="radio" name="video_policy" value="owner" checked>
         <span><span class="vt">Only me <span class="ja">自分だけ</span></span>
-          <span class="vd">投稿が終わったときに出る「キー」を入れた人だけが、OGS の動画保存機能を使えます。</span></span>
+          <span class="vd">Only people who enter the key shown when you finish submitting can use it. <span class="ja-line">投稿が終わったときに出る「キー」を入れた人だけが、OGS の動画保存機能を使えます。</span></span></span>
       </label>
       <label class="vopt">
         <input type="radio" name="video_policy" value="none">
         <span><span class="vt">Not available <span class="ja">使えないようにする</span></span>
-          <span class="vd">この曲では、OGS の動画保存機能を出しません。</span></span>
+          <span class="vd">The video feature is not offered for this track. <span class="ja-line">この曲では、OGS の動画保存機能を出しません。</span></span></span>
       </label>
 
       <ul class="vnotes">
-        <li class="vopen-note" id="vOpenNote" hidden>「誰でも」を選ぶと、保存された動画は、<b>個人の鑑賞と、SNS・動画サイトへの投稿</b>(<b>収益化の仕組みのあるサービスへの投稿を含みます</b>)に使えます。動画そのものの販売、広告・宣伝への使用、映画・ゲームなどの商用作品への組み込み、AI の学習への利用はできません。曲名・作者名・OPEN GATE SUTRA の表示は、消せません。<b>また、あなたは、その動画に対して、Content ID などによる権利の主張をしないことに同意したものとします。</b></li>
-        <li>これは、OGS の<b>動画保存機能</b>の設定です。画面を録画するソフトなど、OGS の外での録画や、曲の公開 URL からの保存までは、止められません。</li>
-        <li><b>「誰でも」は、あとから変えても、すでに保存された動画を取り消せません。</b></li>
-        <li>この設定は、投稿が終わったときに出るキーで、あとから変えられます。</li>
+        <li class="vopen-note" id="vOpenNote" hidden><b>Anyone:</b> saved videos may be used for personal viewing and for posting on social media and video sites (including monetised ones). They may not be sold, used in advertising, built into commercial works such as films or games, or used to train AI. The title, artist name and OPEN GATE SUTRA credit must stay. You agree not to claim rights (for example through Content ID) against those videos.<br>「誰でも」を選ぶと、保存された動画は、<b>個人の鑑賞と、SNS・動画サイトへの投稿</b>(<b>収益化の仕組みのあるサービスへの投稿を含みます</b>)に使えます。動画そのものの販売、広告・宣伝への使用、映画・ゲームなどの商用作品への組み込み、AI の学習への利用はできません。曲名・作者名・OPEN GATE SUTRA の表示は、消せません。<b>また、あなたは、その動画に対して、Content ID などによる権利の主張をしないことに同意したものとします。</b></li>
+        <li>This setting covers OGS's own video feature only. It cannot stop screen recording outside OGS or saving from the track's public URL.<br>これは、OGS の<b>動画保存機能</b>の設定です。画面を録画するソフトなど、OGS の外での録画や、曲の公開 URL からの保存までは、止められません。</li>
+        <li><b>Choosing "Anyone" cannot be undone for videos already saved.</b><br><b>「誰でも」は、あとから変えても、すでに保存された動画を取り消せません。</b></li>
+        <li>You can change this setting later with the key shown when you finish submitting.<br>この設定は、投稿が終わったときに出るキーで、あとから変えられます。</li>
       </ul>
     </fieldset>
 
@@ -852,5 +858,32 @@
   })();
 </script>
 <script src="src/js/submit-audio.js?v=4" defer></script>
+<script>
+/* コンテストの期間の案内(2026-11-30)。いまの回(contests/current.json)の締切までだけ、フォームの上に出す。
+   日付と題は回の設定から作るので、次の回は設定を替えるだけでよい。文字は textContent でしか書かない */
+(function(){
+  var box = document.getElementById('contestNote');
+  if (!box || !('fetch' in window)) return;
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function jst(iso){ var t = Date.parse(iso); if (isNaN(t)) return null; var d = new Date(t + 9 * 3600e3);
+    return { m: d.getUTCMonth(), d: d.getUTCDate(), hm: ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2) }; }
+  fetch('contests/current.json').then(function(r){ if (!r.ok) throw 0; return r.json(); })
+    .then(function(cur){ if (!/^[0-9A-Za-z_-]+$/.test(cur.slug || '')) throw 0; return fetch('contests/' + cur.slug + '.json'); })
+    .then(function(r){ if (!r.ok) throw 0; return r.json(); })
+    .then(function(c){
+      var close = Date.parse(c.close_at), a = jst(c.open_at), z = jst(c.close_at);
+      if (isNaN(close) || Date.now() > close || !a || !z || !c.title_ja) return;
+      var no = c.round ? '第' + c.round + '回' : '';
+      var en = 'Every track submitted from ' + MON[a.m] + ' ' + a.d + ' to ' + MON[z.m] + ' ' + z.d + ', ' + z.hm + ' JST, is an entry in ' +
+               (c.round ? 'Contest No. ' + c.round + ' ' : 'the contest ') + '"' + (c.title_en || c.title_ja) + '".';
+      var ja = (a.m + 1) + '月' + a.d + '日〜' + (z.m + 1) + '月' + z.d + '日 ' + z.hm + '（日本時間）の投稿は、すべて' + no + 'コンテスト「' + c.title_ja + '」への応募になります。';
+      box.textContent = en + '\n' + ja + '\n';
+      var link = document.createElement('a');
+      link.href = 'contest.html'; link.textContent = 'Rules ／ くわしいルール →';
+      box.appendChild(link);
+      box.hidden = false;
+    }).catch(function(){});   // 読めなければ出さない(投稿はこれまでどおりできる)
+})();
+</script>
 </body>
 </html>

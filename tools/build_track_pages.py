@@ -294,11 +294,12 @@ def award_of(t, c):
 
 def is_entry(t, c):
     """いまの回の応募作か。展示室・門「解」と同じ数え方
-    (曲番号が first_id 以上・last_id 以下、close_at までの投稿、exclude_ids に無い)"""
-    if not c or not c.get("first_id"):
+    (open_at〜close_at の投稿、曲番号が first_id 以上・last_id 以下、exclude_ids に無い)。
+    2026-11-30: 投稿の時刻(open_at〜)でも見る。first_id が空の回(第2回〜)は、時刻だけで数える"""
+    if not c or not (c.get("first_id") or c.get("open_at")):
         return False
     tid = int(t["id"])
-    if tid < int(c["first_id"]) or tid in (c.get("exclude_ids") or []):
+    if (c.get("first_id") and tid < int(c["first_id"])) or tid in (c.get("exclude_ids") or []):
         return False
     if c.get("last_id") and tid > int(c["last_id"]):
         return False
@@ -306,7 +307,10 @@ def is_entry(t, c):
     if not at:
         return False
     from datetime import datetime
-    return datetime.fromisoformat(at.replace("Z", "+00:00")) <= datetime.fromisoformat(c["close_at"])
+    at = datetime.fromisoformat(at.replace("Z", "+00:00"))
+    if c.get("open_at") and at < datetime.fromisoformat(c["open_at"]):
+        return False
+    return at <= datetime.fromisoformat(c["close_at"])
 
 
 def write_sitemap(items, base):

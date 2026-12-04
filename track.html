@@ -297,9 +297,12 @@
         /* 投稿日時がAPIから返るようになったら(2026-09-27〜)、締切はそれで見る。
            返らない間は、番号(last_id)で代わりに見る */
         var at = Date.parse(t.submitted_at), close = Date.parse(c.close_at);
-        var entry = c.first_id && id >= Number(c.first_id) &&
+        /* 2026-11-30: 投稿の時刻(open_at〜)でも見る。first_id が空の回(第2回〜)は、時刻が分かる曲だけを応募作とみなす */
+        var open = Date.parse(c.open_at);
+        var entry = (c.first_id ? id >= Number(c.first_id) : (!isNaN(at) && !isNaN(open))) &&
                     (!c.last_id || id <= Number(c.last_id)) &&
                     (isNaN(at) || isNaN(close) || at <= close) &&
+                    (isNaN(at) || isNaN(open) || at >= open) &&
                     (c.exclude_ids || []).indexOf(id) < 0;
         if (entry) document.getElementById('btnPlay').href = 'listen.html?track=' + id + '&gate=contest';
       })

@@ -35,6 +35,15 @@
 <!-- 聞き流しの画面。生きた背景アートを全画面で使い、音のエネルギーで呼吸させる -->
 <script>window.OGS_ART_FULLSCREEN = true;</script>
 <script src="src/js/living-bg.js?v=38" defer></script>
+<!-- 曼荼羅背景(切り替え式・初期値は既存の背景)。要件は docs/mandala/requirements.md -->
+<script src="src/js/mandala/config.js?v=15" defer></script>
+<script src="src/js/mandala/render.js?v=15" defer></script>
+<script src="src/js/mandala/glyph.js?v=15" defer></script>
+<script src="src/js/mandala/analysis.js?v=15" defer></script>
+<script src="src/js/mandala/voice.js?v=15" defer></script>
+<script src="src/js/mandala/cues.js?v=15" defer></script>
+<script src="src/js/mandala/story.js?v=15" defer></script>
+<script src="src/js/mandala/index.js?v=15" defer></script>
 <style>
   :root{
     --ai:#131a26; --ai-deep:#0d1220; --washi:#d9c49a; --washi-hi:#e9dcba;
@@ -220,7 +229,8 @@
   .shot-menu{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;
     background:rgba(4,6,11,.80);backdrop-filter:blur(5px)}
   .shot-panel{width:min(92vw,420px);box-sizing:border-box;padding:22px 22px 18px;
-    background:rgba(13,18,32,.96);border:1px solid var(--hair2);color:var(--washi)}
+    background:rgba(13,18,32,.96);border:1px solid var(--hair2);color:var(--washi);
+    max-height:calc(100dvh - 24px);overflow-y:auto}   /* 背の低い画面でも「録画を始める」まで届くように、中で巻ける(2026-11-30。英日併記で背が伸びた) */
   .shot-panel h2{font-family:var(--ja);font-weight:400;font-size:15px;letter-spacing:.2em;
     color:var(--washi-hi);margin:0 0 14px}
   .shot-panel fieldset{border:0;margin:0 0 14px;padding:0}
@@ -228,7 +238,7 @@
     text-transform:uppercase;color:var(--nibi);padding:0;margin-bottom:6px}
   .shot-panel label{display:block;font-family:var(--ja);font-size:13.5px;line-height:2;cursor:pointer}
   .shot-panel input[disabled]+span{opacity:.4}
-  .shot-panel .shot-note{font-family:var(--ja);font-size:12px;line-height:1.8;color:var(--nibi);margin:0 0 14px}
+  .shot-panel .shot-note{font-family:var(--ja);font-size:12px;line-height:1.8;color:var(--nibi);margin:0 0 14px;white-space:pre-line}   /* 英語と日本語を行で分ける(2026-11-30) */
   .shot-panel input.sm-key{display:block;width:100%;box-sizing:border-box;padding:8px 10px;margin:0 0 6px;
     background:rgba(4,6,11,.6);border:1px solid var(--hair2);border-radius:0;color:var(--washi-hi);
     font-family:var(--en);font-size:15px;letter-spacing:.14em;text-transform:uppercase}
@@ -242,7 +252,8 @@
   .shot-actions button.go{border-color:var(--shu);color:var(--washi-hi)}
   .rec-pill{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:8;display:flex;
     gap:12px;align-items:center;padding:7px 14px;background:rgba(13,18,32,.92);
-    border:1px solid var(--shu);color:var(--washi-hi);font-family:var(--ja);font-size:13px}
+    border:1px solid var(--shu);color:var(--washi-hi);font-family:var(--ja);font-size:13px;
+    max-width:calc(100vw - 32px);box-sizing:border-box}   /* 英日の長い知らせで、画面からはみ出さない(2026-11-30) */
   .rec-pill i{width:9px;height:9px;border-radius:50%;background:var(--shu);animation:recblink 1.2s infinite}
   .rec-pill.hold i{animation:none;opacity:.4}
   .rec-pill button{background:none;border:1px solid var(--hair2);color:var(--washi);
@@ -405,6 +416,8 @@
         <button type="button" id="btnGate">Gate</button>
         <!-- いま鳴っている世界を、そのまま正方形の画像にして持ち帰る(2026-09-18 高尾さん指示) -->
         <button type="button" id="btnShot" aria-label="この画面を画像として保存する">Save image</button>
+        <!-- 背景の切り替え(既存の背景／曼荼羅)。動きは src/js/mandala/index.js -->
+        <button type="button" id="btnMandala" aria-pressed="false" aria-label="背景を曼荼羅に切り替える">Mandala</button>
         <button type="button" id="btnShare" aria-label="この画面の画像をSNSへ出す">Share</button>
       </div>
     </div>
@@ -426,41 +439,47 @@
   <p class="art-full-hint">tap to close ／ タップで閉じる</p>
 </div>
 
-<div class="shot-menu" id="shotMenu" hidden role="dialog" aria-modal="true" aria-label="保存">
+<div class="shot-menu" id="shotMenu" hidden role="dialog" aria-modal="true" aria-label="Save ／ 保存">
   <div class="shot-panel">
-    <h2>保存</h2>
+    <h2>Save ／ 保存</h2>
     <fieldset>
-      <legend>形式</legend>
-      <label><input type="radio" name="smKind" value="image" checked> <span>画像として保存</span></label>
-      <label><input type="radio" name="smKind" value="video" id="smVideo"> <span>動画として保存</span></label>
+      <legend>Format ／ 形式</legend>
+      <label><input type="radio" name="smKind" value="image" checked> <span>Image ／ 画像として保存</span></label>
+      <label><input type="radio" name="smKind" value="video" id="smVideo"> <span>Video ／ 動画として保存</span></label>
     </fieldset>
     <div id="smVideoOpts" hidden>
       <fieldset id="smKeyBox" hidden>
-        <legend>動画保存のキー(投稿者の方)</legend>
-        <input type="text" id="smKey" class="sm-key" placeholder="OGS-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-label="動画保存のキー">
-        <p class="shot-note" id="smKeyMsg">この曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。</p>
+        <legend>Video key (for the artist) ／ 動画保存のキー(投稿者の方)</legend>
+        <input type="text" id="smKey" class="sm-key" placeholder="OGS-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-label="Video key ／ 動画保存のキー">
+        <p class="shot-note" id="smKeyMsg">Only people with the key issued at submission can save this track as video.
+この曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。</p>
       </fieldset>
       <fieldset>
-        <legend>中心の画像</legend>
-        <label><input type="radio" name="smCenter" value="jacket" id="smJacket" checked> <span>ジャケット</span></label>
+        <legend>Centre image ／ 中心の画像</legend>
+        <label><input type="radio" name="smCenter" value="jacket" id="smJacket" checked> <span>Artwork ／ ジャケット</span></label>
         <label><input type="radio" name="smCenter" value="an"> <span>AN</span></label>
       </fieldset>
       <fieldset>
-        <legend>画質</legend>
-        <label><input type="radio" name="smQ" value="high" checked> <span>高画質(1080px・12Mbps)</span></label>
-        <label><input type="radio" name="smQ" value="std"> <span>標準(1080px・6Mbps)</span></label>
-        <label><input type="radio" name="smQ" value="low"> <span>低画質(720px・3Mbps)</span></label>
+        <legend>Quality ／ 画質</legend>
+        <label><input type="radio" name="smQ" value="high" checked> <span>High ／ 高画質(1080px・12Mbps)</span></label>
+        <label><input type="radio" name="smQ" value="std"> <span>Standard ／ 標準(1080px・6Mbps)</span></label>
+        <label><input type="radio" name="smQ" value="low"> <span>Low ／ 低画質(720px・3Mbps)</span></label>
+      </fieldset>
+      <fieldset id="smShapeBox" hidden>
+        <legend>Shape (mandala only) ／ 形(曼荼羅の時だけ)</legend>
+        <label><input type="radio" name="smShape" value="square" checked> <span>Square ／ 正方形</span></label>
+        <label><input type="radio" name="smShape" value="wide" id="smWide"> <span>Wide ／ 横長(16:9)</span></label>
       </fieldset>
       <p class="shot-note" id="smEst"></p>
     </div>
     <p class="shot-note" id="smNote" hidden></p>
     <div class="shot-actions">
-      <button type="button" id="smCancel">閉じる</button>
-      <button type="button" class="go" id="smGo">保存する</button>
+      <button type="button" id="smCancel">Close ／ 閉じる</button>
+      <button type="button" class="go" id="smGo">Save ／ 保存する</button>
     </div>
   </div>
 </div>
-<div class="rec-pill" id="recPill" hidden role="status"><i aria-hidden="true"></i><span id="recText"></span><button type="button" id="recStop">途中で止める</button></div>
+<div class="rec-pill" id="recPill" hidden role="status"><i aria-hidden="true"></i><span id="recText"></span><button type="button" id="recStop">Stop ／ 途中で止める</button></div>
 
 <div id="beastVeil" aria-hidden="true"><img alt="" decoding="async"></div>
 <canvas id="waves" aria-hidden="true"></canvas>
@@ -1173,6 +1192,14 @@
 
   function drawWaves(rgb){
     if (!wctx) return;
+    /* 曼荼羅を出している間は、波は隠れて見えない。それでも毎コマ描いていたので、
+       iPhone の余裕を削っていた(2026-11-29 高尾さん判断「止めて」)。
+       その間は描かず、絵の置き場も大きさ0にして手放す。曼荼羅を消せば、次のコマで元の大きさに戻して描く。
+       曼荼羅の間の録画は曼荼羅の画面だけを写すので、波は使っていない */
+    if (document.documentElement.classList.contains('mandala')){
+      if (wcv.width || wcv.height){ wcv.width = 0; wcv.height = 0; ww = 0; wh = 0; }
+      return;
+    }
     sizeWaves();
     wctx.clearRect(0, 0, ww, wh);
     if (audio.paused) return;
@@ -1759,6 +1786,9 @@
 
   function render(t){
     current = t;
+    /* 曼荼羅背景へ曲を渡す(無から始め直す)。ここは暗転の幕が下りている間に呼ばれる。
+       曼荼羅の側で何が起きても、曲の表示は続ける */
+    try { if (window.__ogsMandala) window.__ogsMandala.setTrack(t); } catch (e) {}
     awardFor(t);
     rotReset();
     beastVeilFor(t);
@@ -2363,6 +2393,13 @@
   var FONT_JA = '"Shippori Mincho","Hiragino Mincho ProN",serif';
   var FONT_EN = '"Cormorant Garamond",Georgia,serif';
 
+  /* 曼荼羅背景(src/js/mandala/)が入か。入の間は、画像と動画に、曼荼羅の画面だけを写す。
+     隠してある既存の背景・波・金箔・幻獣は重ねない(docs/mandala/requirements.md 4.5)。
+     切の間は、どの分かれ道も通らず、これまでと同じ道を通る */
+  function mandalaOn(){
+    try { return !!(window.__ogsMandala && window.__ogsMandala.on); } catch (e) { return false; }
+  }
+
   function buildShot(opt){
     var bright = !!(opt && opt.bright);   // 動画の表紙用。背景と差し色を明るくする
     var out = document.createElement('canvas');
@@ -2374,6 +2411,11 @@
     c.fillStyle = '#04060b';
     c.fillRect(0, 0, SHOT, SHOT);
 
+    var mOn = mandalaOn();
+    if (mOn){
+      /* 曼荼羅の間: 曼荼羅の画面だけを写す。完成した後(大波の前)は正面を向いた完成の姿、それ以外はその時の姿 */
+      try { window.__ogsMandala.paintShot(c, SHOT); } catch (e) {}
+    } else {
     // ② 背景の絵。画面と同じ濃さ(0.80)で重ねる
     var bg = document.getElementById('living-bg');
     if (bg && bg.width){
@@ -2403,6 +2445,8 @@
       c.drawImage(gl, r3.x, r3.y, r3.s, r3.s, 0, 0, SHOT, SHOT);
     }
 
+    }
+
     /* ④ 周辺減光。四隅をわずかに落として目を中央へ集める。
        前は四隅を82%まで落としていて、波まで沈んでいた(2026-09-18 実測)。
        絵を殺さない程度に留める */
@@ -2416,7 +2460,7 @@
     /* ⑤ 幻獣。当たった回だけ重なる。
        周辺減光のあとに置く。先に置くと、輪がちょうど四隅にかかるので沈む。
        字の下地より前に置くので、輪の下側は字の帯に隠れる。透かしなので良い */
-    if (shotBeast && shotBeast.img){
+    if (!mOn && shotBeast && shotBeast.img){
       c.save();
       c.globalAlpha = 0.42;
       c.drawImage(shotBeast.img, 0, 0, SHOT, SHOT);
@@ -2631,14 +2675,32 @@
      PCは80枚・毎フレーム、触れる画面は36枚・30コマ/秒に抑える。動きを減らす設定の人には出さない。
      living-bg.js(自動生成)には触れず、別の canvas に描く */
   var gold = { cv: null, ctx: null, on: false, raf: 0, flakes: [], sparks: [], last: 0, w: 0, h: 0, dpr: 1, stopT: 0 };
+  /* 曼荼羅背景が入の間は、金箔を描かない(見えないのに描き続けていた。205 が落ちる見立て、docs/mandala/REPORT.md 追記35)。
+     入切は、index.js が html に付け外しする class 'mandala' で見る */
+  function goldHidden(){ return document.documentElement.classList.contains('mandala'); }
   function goldFor(t){
     if (reduceMotion) return;
     (contestCfg ? Promise.resolve(contestCfg) : loadContest()).then(function(c){
       if (current !== t) return;
       var fin = (c && c.finalists) || [];
-      if (t && fin.indexOf(Number(t.id)) >= 0) goldStart(); else goldStop();
+      if (t && fin.indexOf(Number(t.id)) >= 0 && !goldHidden()) goldStart(); else goldStop();
     }).catch(function(){});
   }
+  /* 曼荼羅を入にした時は、薄れを待たずにすぐ止める(隠れているので見た目は変わらない)。切に戻した時は、その曲が金箔の曲なら始め直す */
+  function goldHalt(){
+    gold.on = false; gold.stopT = 0;
+    if (gold.raf){ cancelAnimationFrame(gold.raf); gold.raf = 0; }
+    if (gold.cv){ gold.cv.classList.remove('on'); if (gold.ctx) gold.ctx.clearRect(0, 0, gold.cv.width, gold.cv.height); }
+  }
+  var goldWasHidden = goldHidden();
+  try {
+    new MutationObserver(function(){
+      var h = goldHidden();
+      if (h === goldWasHidden) return;
+      goldWasHidden = h;
+      if (h) goldHalt(); else goldFor(current);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
   function goldSize(){
     gold.dpr = Math.min(window.devicePixelRatio || 1, 2);
     gold.w = window.innerWidth; gold.h = window.innerHeight;
@@ -2812,7 +2874,8 @@
 
   function withFullSphere(fn, minMs, boost){
     var lb = window.__livingBG;
-    if (!lb){ return Promise.resolve(fn()); }
+    /* 曼荼羅の間は、既存の背景の球を据える手順を通さない(写すのは曼荼羅。完成の姿にするのは曼荼羅の側) */
+    if (!lb || mandalaOn()){ return Promise.resolve(fn()); }
     var before = lb.phase;
     shotFreeze = true;
     lb.phase = SATURATION;
@@ -2865,7 +2928,7 @@
   function makeShot(){
     var t = current || {};
     var wait = (document.fonts && document.fonts.ready) || Promise.resolve();
-    var rolled = shotBeastFor(current);
+    var rolled = mandalaOn() ? null : shotBeastFor(current);   // 曼荼羅の間は、幻獣の当たりを引かない
     shotBeast = null;
     return wait.then(function(){
       if (!rolled) return null;
@@ -2998,7 +3061,7 @@
 
     /* 撮る前に一度だけ引く。当たったら、その1枚を読んでから撮る。
        外れた回は何も読まないので、待ち時間も通信も増えない */
-    var rolled = shotBeastFor(current);
+    var rolled = mandalaOn() ? null : shotBeastFor(current);   // 曼荼羅の間は、幻獣の当たりを引かない
     shotBeast = null;
 
     wait.then(function(){
@@ -3129,12 +3192,14 @@
   }
 
   /* 下端の帯。持ち帰り画像と同じ体裁(暗い下地 → 曲名 ／ 作者 → OPEN GATE SUTRA) */
-  function vidBand(oc, size, t){
+  /* W は横幅(横長の動画の時だけ渡す。省けば正方形)。字の大きさと位置は高さ(size)で決め、左下に置く */
+  function vidBand(oc, size, t, W){
+    W = W || size;
     var top = size * 0.78, g = oc.createLinearGradient(0, top, 0, size);
     g.addColorStop(0, 'rgba(3,5,10,0)');
     g.addColorStop(0.45, 'rgba(3,5,10,.55)');
     g.addColorStop(1, 'rgba(3,5,10,.90)');
-    oc.fillStyle = g; oc.fillRect(0, top, size, size - top);
+    oc.fillStyle = g; oc.fillRect(0, top, W, size - top);
     var pad = Math.round(size * 0.068), y = size - pad;
     oc.textAlign = 'left'; oc.textBaseline = 'alphabetic';
     oc.shadowColor = 'rgba(3,5,10,.85)'; oc.shadowBlur = Math.round(size * 0.018);
@@ -3167,12 +3232,20 @@
     var isVideo = menuVal('smKind') === 'video';
     document.getElementById('smVideoOpts').hidden = !isVideo;
     document.getElementById('smKeyBox').hidden = !(isVideo && needsKey(current) && !hasPermit(current));
-    document.getElementById('smGo').textContent = isVideo ? '録画を始める' : '保存する';
+    /* 形(正方形・横長)は、曼荼羅の時だけ選べる(2026-11-30 高尾さん)。窓が縦長の時は、横長の絵が無いので選べない */
+    var canWide = mandalaOn() && window.innerWidth > window.innerHeight;
+    document.getElementById('smShapeBox').hidden = !(isVideo && mandalaOn());
+    document.getElementById('smWide').disabled = !canWide;
+    if (!canWide) shotMenu.querySelector('input[name="smShape"][value="square"]').checked = true;
+    document.getElementById('smGo').textContent = isVideo ? 'Record ／ 録画を始める' : 'Save ／ 保存する';
     var note = document.getElementById('smNote');
     if (isVideo){
       var dur = isFinite(audio.duration) ? audio.duration : 0;
       var q = VQ[menuVal('smQ')] || VQ.high;
       document.getElementById('smEst').textContent =
+        /* 英語と日本語(2026-11-30。海外の投稿者のため) */
+        'Recording takes as long as the track' + (dur ? ' (' + fmtTime(dur) + ', about ' + Math.round(q.bps * dur / 8 / 1e6) + ' MB)' : '') +
+        '. Keep this tab open and in front — it pauses if you switch away. The track restarts from the beginning. A one-second cover opens the video, and the same image (PNG) is saved too.\n' +
         '録画は曲の長さと同じ時間がかかります' + (dur ? '(この曲は ' + fmtTime(dur) + '・保存サイズの目安 約' + Math.round(q.bps * dur / 8 / 1e6) + 'MB)' : '') +
         '。録画中は、このタブを開いたままにしてください。裏に回ると一時停止します。曲は頭から流し直します。動画の先頭に、球が完成した姿の表紙を約1秒入れ、同じ画像(PNG)も一緒に保存します。';
       note.hidden = true;
@@ -3186,8 +3259,8 @@
     note.hidden = canVideo;
     if (!canVideo){
       note.textContent = TOUCH
-        ? '動画はパソコンでのみ保存できます(スマホは背景が静止画のため)。'
-        : '動画は Chrome / Edge / Firefox で保存できます(このブラウザは録画の音を取り込めません)。';
+        ? 'Video can be saved on a computer only.\n動画はパソコンでのみ保存できます(スマホは背景が静止画のため)。'
+        : 'Video can be saved in Chrome, Edge or Firefox (this browser cannot record the sound).\n動画は Chrome / Edge / Firefox で保存できます(このブラウザは録画の音を取り込めません)。';
     }
     var jk = document.getElementById('smJacket');
     var hasArt = !!(current && current.artwork_url);
@@ -3196,7 +3269,7 @@
     shotMenu.querySelector('input[name="smKind"][value="image"]').checked = true;
     var keyEl = document.getElementById('smKey'), keyMsg = document.getElementById('smKeyMsg');
     keyEl.value = needsKey(current) ? savedKey(current) : '';
-    keyMsg.textContent = 'この曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。';
+    keyMsg.textContent = 'Only people with the key issued at submission can save this track as video.\nこの曲は、投稿のときに発行されたキーを入れた人だけが、動画を保存できます。';
     keyMsg.classList.remove('err');
     document.getElementById('smGo').disabled = false;
     menuRefresh();
@@ -3218,10 +3291,10 @@
   document.getElementById('smGo').addEventListener('click', function(){
     var kind = menuVal('smKind');
     if (kind !== 'video'){ menuClose(); saveShot(); return; }
-    var opt = { center: menuVal('smCenter'), q: menuVal('smQ') };
+    var opt = { center: menuVal('smCenter'), q: menuVal('smQ'), wide: mandalaOn() && menuVal('smShape') === 'wide' };
     if (!needsKey(current) || hasPermit(current)){ menuClose(); startVideo(opt); return; }
     var key = document.getElementById('smKey').value.trim(), t = current, go = document.getElementById('smGo');
-    if (!key){ keyFail('キーを入れてください。'); return; }
+    if (!key){ keyFail('Please enter the key.\nキーを入れてください。'); return; }
     go.disabled = true;
     fetch(API_BASE + '/api/video/redeem', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3234,15 +3307,15 @@
         KEY_PERMIT[t.id] = Date.now() + (res.j.expires_in || 1800) * 1000;
         menuClose(); startVideo(opt);
       } else if (res.status === 429){
-        keyFail('まちがいが続いたので、' + (res.j.retry_after_min || 15) + '分ほどあけてからお試しください。');
+        keyFail('Too many wrong tries. Please wait about ' + (res.j.retry_after_min || 15) + ' minutes.\nまちがいが続いたので、' + (res.j.retry_after_min || 15) + '分ほどあけてからお試しください。');
       } else if (res.status === 403){
-        keyFail('キーが合いません。投稿のときに表示されたキーを、もう一度ご確認ください。');
+        keyFail('The key does not match. Please check the key shown when you submitted.\nキーが合いません。投稿のときに表示されたキーを、もう一度ご確認ください。');
       } else {
-        keyFail('いまはキーを確認できません。しばらくしてからお試しください。');
+        keyFail('We cannot check the key right now. Please try again later.\nいまはキーを確認できません。しばらくしてからお試しください。');
       }
-    }).catch(function(){ keyFail('通信できませんでした。もう一度お試しください。'); });
+    }).catch(function(){ keyFail('Connection failed. Please try again.\n通信できませんでした。もう一度お試しください。'); });
   });
-  document.getElementById('recStop').addEventListener('click', function(){ stopVideo('途中で止めました'); });
+  document.getElementById('recStop').addEventListener('click', function(){ stopVideo('Stopped ／ 途中で止めました'); });
 
   /* ── 録画 ── */
   function pillShow(text, hold){
@@ -3255,16 +3328,20 @@
   function startVideo(opt){
     if (vrec || !current || !CAN_CAPTURE) return;
     var q = VQ[opt.q] || VQ.high, size = q.px;
+    /* 横長(16:9)は曼荼羅の時だけ。高さは画質の px、横はその 16/9 倍(1080 → 1920) */
+    var vw = opt.wide ? Math.round(size * 16 / 9 / 2) * 2 : size;
     var lb = window.__livingBG;
     var r = vrec = {
-      t: current, q: q, size: size, chunks: [], recorder: null, tick: 0, pillTick: 0,
+      t: current, q: q, size: size, w: vw, h: size, chunks: [], recorder: null, tick: 0, pillTick: 0,
       prevCenter: lb ? lb.centerImage : null, boostBefore: boostNow, cors: false, hiddenPause: false,
       wake: null, out: document.createElement('canvas'), started: false
     };
     if (listeningMetrics) listeningMetrics.exportMode(true);
-    r.out.width = r.out.height = size;
+    r.out.width = vw; r.out.height = size;
     r.oc = r.out.getContext('2d');
-    pillShow('準備中…', true);
+    /* 曼荼羅の間は、録画の間だけ、曼荼羅を動画の大きさ以上の細かさで描かせる(画面が小さくても、ぼやけないように) */
+    if (mandalaOn()){ try { window.__ogsMandala.beginRec(vw, size); } catch (e) {} }
+    pillShow('Preparing… ／ 準備中…', true);
     audio.pause();      // 表紙を作る間、聴いていた曲を止める(録画は頭から流し直す)
 
     /* 中心の絵。ジャケットは下ごしらえに少しかかるので、できるまで録り始めない */
@@ -3300,18 +3377,18 @@
       /* 最後に現れる幻獣。現れるかどうかは、録画の始めに決める(ときどき・現れない回もある) */
       var forced = IS_LOCAL && window.__ogsVideoForceBeast;     // 確かめる用。手元だけ
       var pick = forced ? (forced === true ? pickBeast(current) : beastBySlug(forced))
-                        : (Math.random() < VBEAST_CHANCE ? pickBeast(current) : null);
+                        : (!mandalaOn() && Math.random() < VBEAST_CHANCE ? pickBeast(current) : null);   // 曼荼羅の間は、幻獣を出さない
       if (!pick) return null;
       r.beastInfo = pick;
       return loadBeast(pick);
     }).then(function(im){
       if (vrec !== r) return;
       if (im) r.beastCanvas = vidBeastMask(im, r.size);
-      if (current !== r.t){ stopVideo('曲が変わったので中止しました'); return; }
+      if (current !== r.t){ stopVideo('Track changed — cancelled ／ 曲が変わったので中止しました'); return; }
       if (r.cover) vidFrame(r, true);                           // 最初のコマを表紙にしておく
       var aStream;
       try { aStream = (audio.captureStream || audio.mozCaptureStream).call(audio); }
-      catch (e) { stopVideo('音を取り込めませんでした', true); return; }
+      catch (e) { stopVideo('Could not capture the sound ／ 音を取り込めませんでした', true); return; }
       var vStream = r.out.captureStream(VFPS);
       aStream.getAudioTracks().forEach(function(tr){ vStream.addTrack(tr); });
       var mime = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
@@ -3324,7 +3401,7 @@
       weatherBoost(true);
       r.pillTick = setInterval(function(){
         if (!boostNow) weatherBoost(true);     // 曲の途中でプレイヤーが元へ戻したら、また上げる
-        if (!r.hold) pillShow('録画中 ' + fmtTime(audio.currentTime) + ' / ' + fmtTime(audio.duration), false);
+        if (!r.hold) pillShow('REC ／ 録画中 ' + fmtTime(audio.currentTime) + ' / ' + fmtTime(audio.duration), false);
       }, 500);
       audio.addEventListener('ended', vidEnded);
       audio.addEventListener('pause', vidPaused);
@@ -3369,12 +3446,20 @@
 
   function vidFrame(r, coverOnly){
     if (vrec !== r) return;
-    var oc = r.oc, size = r.size;
+    var oc = r.oc, size = r.size, W = r.w || size, side = (W - size) / 2;
     if (r.cover && (coverOnly || (r.coverUntil && performance.now() < r.coverUntil))){
-      oc.drawImage(r.cover, 0, 0, size, size);
+      /* 表紙は正方形のまま。横長の動画では、暗い地の真ん中に置く */
+      if (side){ oc.fillStyle = '#04060b'; oc.fillRect(0, 0, W, size); }
+      oc.drawImage(r.cover, side, 0, size, size);
       return;
     }
-    oc.fillStyle = '#04060b'; oc.fillRect(0, 0, size, size);
+    oc.fillStyle = '#04060b'; oc.fillRect(0, 0, W, size);
+    if (mandalaOn()){
+      /* 曼荼羅の間: いまの曼荼羅の画面(正方形なら中央の正方形、横長なら中央の 16:9)と、最後に浮かぶ曲名を写す */
+      try { window.__ogsMandala.paintRec(oc, W, size); } catch (e) {}
+    } else {
+    /* 横長の録画の途中で曼荼羅が切られた時は、既存の背景を真ん中の正方形に写す */
+    oc.save(); oc.translate(side, 0);
     vidLayer(oc, size, 'living-bg', 1, true, BRIGHT_BG);
     if (r.beastCanvas){
       var ba = vidBeastAlpha();
@@ -3388,9 +3473,11 @@
     }
     vidLayer(oc, size, 'waves', 1, false, BRIGHT_WAVE);
     if (gold.on) vidLayer(oc, size, 'goldLeaf', 1, false);
-    vidBand(oc, size, r.t);
+    oc.restore();
+    }
+    vidBand(oc, size, r.t, W);
     /* 録画中に別の曲へ替わったら、そこで止める(別の曲を混ぜない) */
-    if (current !== r.t) stopVideo('曲が変わったので、そこまでを保存しました');
+    if (current !== r.t) stopVideo('Track changed — saved up to here ／ 曲が変わったので、そこまでを保存しました');
   }
 
   /* 再生と録画は、いつもいっしょに止まり、いっしょに動く。
@@ -3400,7 +3487,7 @@
     if (audio.ended || (isFinite(audio.duration) && audio.duration - audio.currentTime < 0.15)) return;   // 曲の終わり
     r.recorder.pause();
     r.hold = true;
-    pillShow(document.hidden ? '裏に回ったので一時停止中(戻ると再開します)' : '一時停止中', true);
+    pillShow(document.hidden ? 'Paused — come back to this tab to continue ／ 裏に回ったので一時停止中(戻ると再開します)' : 'Paused ／ 一時停止中', true);
   }
   function vidPlayed(){
     var r = vrec; if (!r || !r.recorder || r.recorder.state !== 'paused') return;
@@ -3416,12 +3503,13 @@
       audio.play().catch(function(){});
     }
   }
-  function vidEnded(){ stopVideo('保存しました'); }
+  function vidEnded(){ stopVideo('Saved ／ 保存しました'); }
 
   function stopVideo(msg, failed){
     var r = vrec; if (!r) return;
     r.stopping = true;
     clearInterval(r.tick); clearInterval(r.pillTick);
+    try { if (window.__ogsMandala && window.__ogsMandala.endRec) window.__ogsMandala.endRec(); } catch (e) {}   // 描く細かさを画面の分へ戻す
     audio.removeEventListener('ended', vidEnded);
     audio.removeEventListener('pause', vidPaused);
     audio.removeEventListener('play', vidPlayed);
@@ -3453,7 +3541,7 @@
     if (listeningMetrics) listeningMetrics.exportMode(false);
     var type = (r.recorder && r.recorder.mimeType) || 'video/webm';
     if (!r.chunks.length){
-      pillShow('録画が空でした', true);
+      pillShow('Nothing was recorded ／ 録画が空でした', true);
       setTimeout(function(){ document.getElementById('recPill').hidden = true; }, 3200);
       return;
     }
@@ -3469,7 +3557,7 @@
         if (pb) setTimeout(function(){ download(pb, name.replace(/\.\w+$/, '') + '-cover.png'); }, 700);
       }, 'image/png');
     }
-    pillShow((r.msg || '保存しました') + (r.cover ? '(動画と表紙の画像)' : ''), true);
+    pillShow((r.msg || 'Saved ／ 保存しました') + (r.cover ? ' (video + cover ／ 動画と表紙の画像)' : ''), true);
     setTimeout(function(){ document.getElementById('recPill').hidden = true; }, 3200);
   }
 

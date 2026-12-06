@@ -1,5 +1,7 @@
 /* 曼荼羅背景 — 窓口(聞き流しページとのつなぎ)
    ・切り替えボタン(#btnMandala)で、既存の背景／曼荼羅を入れ替える。選択は端末に覚える(初期値は既存の背景)。
+   ・コンテストの門「落」(gate=contest)では、覚えた選択によらず、入るたびに曼荼羅で始める。
+     そこで押した入/切はその間だけ効き、端末には覚えない(ほかの門の選択を変えない)。門を出たら覚えた選択へ戻す(2026-12-06 高尾さん)
    ・曲の進行は <audio> の再生位置を読むだけ。曼荼羅のために音を解析しない(AudioContext へつながない)。
    ・曼荼羅の側で何が起きても、曲は止めず、既存の背景へ戻す。
    listen.html からは window.__ogsMandala.setTrack(曲) を呼ぶだけ。 */
@@ -9,6 +11,7 @@ var KEY='ogs-bg';                       // 'mandala' か 'living'
 var html=document.documentElement;
 var audio=null,btn=null,root=null,gc=null,gx=null,view=null,credit=null,crT=null,crA=null,crG=null;
 var engine=null,on=false,raf=0,cur=null,breakNext=false;
+var curGate=null,FORCE_GATE='contest';   // いまの門。FORCE_GATE の門では、入るたびに曼荼羅で始める
 /* 段階2の試し: 手元のPC(localhost)で開いた時だけ、曲を別に取得して下読みし、それに合わせて動かす。本番では働かない */
 var TRIAL=location.hostname==='localhost';
 /* スマホ・タブレット(指で操作する端末)か。描くきめ細かさの上限を下げるのに使う */
@@ -353,11 +356,21 @@ function paintRec(ctx,w,h){
 function recording(){var p=document.getElementById('recPill');return !!(p&&!p.hidden);}
 
 function toggle(){
-  if(on){stop();remember('living');}
+  var keep=curGate!==FORCE_GATE;             // 「落」の門で押した入/切は覚えない
+  if(on){stop();if(keep)remember('living');}
   else{
     if(recording())return;                   // 録画の途中では切り替えない(録画は既存の背景を写しているため)
-    if(start())remember('mandala');
+    if(start()&&keep)remember('mandala');
   }
+}
+/* 門が変わった: 「落」に入ったら曼荼羅で始める。「落」を出たら、端末に覚えた選択へ戻す。切り替えたら true(曲は start が渡す) */
+function enterGate(g){
+  if(g===curGate)return false;
+  var was=curGate;curGate=g;
+  if(recording())return false;
+  if(g===FORCE_GATE){if(!on){start();return true;}return false;}
+  if(was===FORCE_GATE){var want=remembered()==='mandala';if(on&&!want){stop();return true;}if(!on&&want){start();return true;}}
+  return false;
 }
 
 function init(){
@@ -367,13 +380,17 @@ function init(){
   btn.addEventListener('click',toggle);
   window.addEventListener('resize',refit);
   document.addEventListener('visibilitychange',function(){if(on&&engine&&!document.hidden)engine.resetClock(performance.now());});
-  if(remembered()==='mandala')start();
+  var g0=null;try{g0=new URLSearchParams(location.search).get('gate');}catch(e){}
+  if(g0===FORCE_GATE){curGate=g0;start();}   // 「落」の門の住所で開いた: 覚えた選択によらず曼荼羅で始める
+  else if(remembered()==='mandala')start();
 }
 
 window.__ogsMandala={
   /* listen.html が、曲の表示を入れ替える時(暗転の幕が下りている間)に呼ぶ */
-  setTrack:function(t){
+  /* gate: いまの門(listen.html の curAxis)。省くと門の扱いは変えない */
+  setTrack:function(t,gate){
     cur=t||null;
+    if(gate!==undefined&&enterGate(gate))return;
     if(!on)return;
     try{pushTrack();holding=false;heldP=0;heldT=0;setVoice([]);tapShow();analyse();}catch(e){fail(e);}
   },

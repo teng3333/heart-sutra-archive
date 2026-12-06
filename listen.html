@@ -36,14 +36,14 @@
 <script>window.OGS_ART_FULLSCREEN = true;</script>
 <script src="src/js/living-bg.js?v=38" defer></script>
 <!-- 曼荼羅背景(切り替え式・初期値は既存の背景)。要件は docs/mandala/requirements.md -->
-<script src="src/js/mandala/config.js?v=15" defer></script>
-<script src="src/js/mandala/render.js?v=15" defer></script>
-<script src="src/js/mandala/glyph.js?v=15" defer></script>
-<script src="src/js/mandala/analysis.js?v=15" defer></script>
-<script src="src/js/mandala/voice.js?v=15" defer></script>
-<script src="src/js/mandala/cues.js?v=15" defer></script>
-<script src="src/js/mandala/story.js?v=15" defer></script>
-<script src="src/js/mandala/index.js?v=15" defer></script>
+<script src="src/js/mandala/config.js?v=16" defer></script>
+<script src="src/js/mandala/render.js?v=16" defer></script>
+<script src="src/js/mandala/glyph.js?v=16" defer></script>
+<script src="src/js/mandala/analysis.js?v=16" defer></script>
+<script src="src/js/mandala/voice.js?v=16" defer></script>
+<script src="src/js/mandala/cues.js?v=16" defer></script>
+<script src="src/js/mandala/story.js?v=16" defer></script>
+<script src="src/js/mandala/index.js?v=16" defer></script>
 <style>
   :root{
     --ai:#131a26; --ai-deep:#0d1220; --washi:#d9c49a; --washi-hi:#e9dcba;
@@ -268,6 +268,10 @@
   .lyr-body{font-family:var(--ja);font-size:13.5px;line-height:2.1;color:var(--washi);
     white-space:pre-wrap;text-shadow:0 1px 10px rgba(8,11,20,.9)}
   .ctl button[aria-pressed="true"]{border-color:var(--shu);color:var(--washi-hi)}
+  /* 曼荼羅の釦: 入か切かを、釦の中の札(OFF/ON)で見せる。入の時だけ札を金で塗る(2026-12-06 高尾さん: 案A、文字は英語の Mandala ON/OFF だけ) */
+  #btnMandala{display:inline-flex;align-items:center;gap:8px}
+  #btnMandala .mm-st{font-size:10px;letter-spacing:.12em;line-height:1.4;padding:1px 5px;border:1px solid var(--hair2);color:var(--nibi)}
+  #btnMandala[aria-pressed="true"] .mm-st{background:#d8b46a;border-color:#d8b46a;color:#1a1408}
   #btnLyr{font-family:var(--ja);font-size:13px;letter-spacing:0;padding:7px 14px}
   /* 画像として持ち帰る釦。押している間だけ文言が変わる */
   #btnShot[disabled]{opacity:.55;cursor:default}
@@ -417,7 +421,7 @@
         <!-- いま鳴っている世界を、そのまま正方形の画像にして持ち帰る(2026-09-18 高尾さん指示) -->
         <button type="button" id="btnShot" aria-label="この画面を画像として保存する">Save image</button>
         <!-- 背景の切り替え(既存の背景／曼荼羅)。動きは src/js/mandala/index.js -->
-        <button type="button" id="btnMandala" aria-pressed="false" aria-label="背景を曼荼羅に切り替える">Mandala</button>
+        <button type="button" id="btnMandala" aria-pressed="false" aria-label="Mandala">Mandala <span class="mm-st" aria-hidden="true">OFF</span></button>
         <button type="button" id="btnShare" aria-label="この画面の画像をSNSへ出す">Share</button>
       </div>
     </div>

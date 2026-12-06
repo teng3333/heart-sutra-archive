@@ -203,7 +203,7 @@ function analyse(){
   }catch(e){failed(e);}
 }
 
-function setPressed(v){if(btn)btn.setAttribute('aria-pressed',v?'true':'false');}
+function setPressed(v){if(!btn)return;btn.setAttribute('aria-pressed',v?'true':'false');var s=btn.querySelector('.mm-st');if(s)s.textContent=v?'ON':'OFF';}   // 釦の中の札も入/切に合わせる(2026-12-06)
 function remember(v){try{localStorage.setItem(KEY,v);}catch(e){}}
 function remembered(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
 

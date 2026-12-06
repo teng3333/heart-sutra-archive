@@ -36,14 +36,14 @@
 <script>window.OGS_ART_FULLSCREEN = true;</script>
 <script src="src/js/living-bg.js?v=38" defer></script>
 <!-- 曼荼羅背景(切り替え式・初期値は既存の背景)。要件は docs/mandala/requirements.md -->
-<script src="src/js/mandala/config.js?v=16" defer></script>
-<script src="src/js/mandala/render.js?v=16" defer></script>
-<script src="src/js/mandala/glyph.js?v=16" defer></script>
-<script src="src/js/mandala/analysis.js?v=16" defer></script>
-<script src="src/js/mandala/voice.js?v=16" defer></script>
-<script src="src/js/mandala/cues.js?v=16" defer></script>
-<script src="src/js/mandala/story.js?v=16" defer></script>
-<script src="src/js/mandala/index.js?v=16" defer></script>
+<script src="src/js/mandala/config.js?v=17" defer></script>
+<script src="src/js/mandala/render.js?v=17" defer></script>
+<script src="src/js/mandala/glyph.js?v=17" defer></script>
+<script src="src/js/mandala/analysis.js?v=17" defer></script>
+<script src="src/js/mandala/voice.js?v=17" defer></script>
+<script src="src/js/mandala/cues.js?v=17" defer></script>
+<script src="src/js/mandala/story.js?v=17" defer></script>
+<script src="src/js/mandala/index.js?v=17" defer></script>
 <style>
   :root{
     --ai:#131a26; --ai-deep:#0d1220; --washi:#d9c49a; --washi-hi:#e9dcba;
@@ -1792,7 +1792,7 @@
     current = t;
     /* 曼荼羅背景へ曲を渡す(無から始め直す)。ここは暗転の幕が下りている間に呼ばれる。
        曼荼羅の側で何が起きても、曲の表示は続ける */
-    try { if (window.__ogsMandala) window.__ogsMandala.setTrack(t); } catch (e) {}
+    try { if (window.__ogsMandala) window.__ogsMandala.setTrack(t, curAxis); } catch (e) {}   // 門も渡す(「落」では曼荼羅で始める)
     awardFor(t);
     rotReset();
     beastVeilFor(t);

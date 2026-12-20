@@ -19,6 +19,16 @@
     ],
     "shelf": "落 · 第2回 落ちる般若心経 · CONTEST No. 2"
   },
-  "finalists": [],
+  "finalists": [265, 266, 270, 272, 276, 278, 281, 285, 286, 287],
+  "final_gate": {
+    "kanji": "選",
+    "en": "SHORTLIST",
+    "sub": [
+      "10 TRACKS",
+      "2026 · 12"
+    ],
+    "shelf": "選 · 二次選考に進む10曲 · SHORTLIST"
+  },
+  "_note_final": "一次選考で二次選考に進む10曲(2026-12-20)。番号は投稿順で、順位ではない。聞き流し画面の門「選」(listen.html?gate=final)が、この番号の曲だけを流す。ページは contest-shortlist-2026-12.html。空にすれば門は出ない。",
   "_note_gate": "聞き流し画面(listen.html)の門。応募作だけを流す。sub の「No. 2」は第2回の印(2026-11-30 高尾さん: 門にも第N回を出す)。finalists が空の間は、門「選」は出ない"
 }

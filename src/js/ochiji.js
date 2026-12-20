@@ -1,9 +1,9 @@
 /* 落字 — 受賞曲の曼荼羅の上に重ねる演出(第2回「落ちる般若心経」。2026-12-20 高尾さん指示)
    どの曲に何を出すかは src/js/mandala/config.js の winners。曼荼羅が入の間だけ動く。
-     muga    優勝「無我落チル」: 「無」「我」が降る(少ない→多い)。曲の6割で真ん中に墨が一滴落ち、広がって真っ暗になる。
+     muga    優勝「無我落チル」: 「無」「我」が降る(少ない→多い)。曲の6割＋20秒で真ん中に墨が一滴落ち、広がって真っ暗になる。
              「秩序へ」に入ると墨が引いて、曼荼羅が現れる
      awa     準優勝「Save me, let me sink」: 泡。ぽつりぽつり → 多く。曲の後半から般若心経の字が降り始め、だんだん増える
-     akebono 第三位「未明」: 般若心経の字が少し降る。前半は小さな光の点、後半に大きくなり光線が加わる。「秩序へ」で消える
+     akebono 第三位「未明」: 般若心経の字が少し降る。曲の頭から小さな光の点が灯り、半分の20秒前から大きくなり光線が加わる。「秩序へ」で消える
    大波から一字(梵字)へ移るところで、字と泡は薄れて消える。
    絵の濃さはすべて曲の進行(曼荼羅の state.prog と区切り P)から決めるので、一時停止・途中への移動でもずれない。
    ここで何が起きても、音と曼荼羅は止めない。動きを減らす設定の人には出さない */
@@ -66,9 +66,10 @@ function drawInk(lv,al,now){
   if(lv>.9){c.fillStyle='rgba(1,2,7,'+sm(lv,.9,1)+')';c.fillRect(0,0,W,H);}
   c.globalAlpha=1;
 }
-function drawSun(p,al,now){
-  var vis=sm(p,.08,.2)*al;if(vis<=0)return;
-  var cx=W/2,cy=H/2,rad=p<.5?H*(.005+.012*sm(p,.1,.5)):H*(.017+.44*Math.pow((p-.5)/.5,1.3)),ray=sm(rad/H,.09,.2)*al,hr=rad*(1.6+ray),g,r;
+/* s0: 大きくなり始める進み(曲の半分より20秒前)。pe:「秩序へ」の始まり。そこでの大きさは、半分から育てた時と同じにする */
+function drawSun(p,al,now,s0,pe){
+  var vis=sm(p,0,.12)*al;if(vis<=0)return;
+  var cx=W/2,cy=H/2,rad=p<s0?H*(.005+.012*sm(p,.02,s0)):H*(.017+.44*Math.pow((p-s0)/(pe-s0)*(pe-.5)/.5,1.3)),ray=sm(rad/H,.09,.2)*al,hr=rad*(1.6+ray),g,r;
   c.save();c.globalCompositeOperation='lighter';
   g=c.createRadialGradient(cx,cy,0,cx,cy,hr);g.addColorStop(0,'rgba(200,226,255,'+.5*vis*(.5+.5*ray)+')');g.addColorStop(.3,'rgba(120,175,255,'+.26*vis*(.4+.6*ray)+')');g.addColorStop(1,'rgba(60,100,200,0)');
   c.fillStyle=g;c.beginPath();c.arc(cx,cy,hr,0,TAU);c.fill();
@@ -105,13 +106,14 @@ function frame(now){
     parts=parts.filter(function(q){return q.y<H+40;});bubbles=bubbles.filter(function(q){return q.y>H*q.top;});drops=drops.filter(function(q){return q.y<H/2;});
   }
   c.setTransform(D,0,0,D,0,0);dirty=true;
-  if(mode==='muga'&&p>=.6&&back>0){
-    var lv=Math.min(1,(p-.6)/(Math.max(.66,P[2]-.015)-.6));
+  var i0=Math.min(.6+20/len,P[2]-.05);              /* 墨の落ち始め。6割から20秒遅らせる(2026-12-20 高尾さん) */
+  if(mode==='muga'&&p>=i0&&back>0){
+    var lv=Math.min(1,(p-i0)/(P[2]-.015-i0));
     if(play&&lv<.9&&now-lastDrop>2600){lastDrop=now;drops.push({x:W/2+rnd(-10,10),y:-20,vy:rnd(520,700)});}
     drawInk(lv,back,now);
     c.fillStyle='rgba(1,2,7,'+back+')';drops.forEach(function(q){c.beginPath();c.ellipse(q.x,q.y,3,9,0,0,TAU);c.fill();});
   }
-  if(mode==='akebono')drawSun(p,back,now);
+  if(mode==='akebono')drawSun(p,back,now,.5-20/len,P[2]);
   if(out>0){
     for(i=0;i<parts.length;i++){o=parts[i];var s=o.sz*128/84;c.globalAlpha=Math.max(0,o.a*Math.min(1,o.y/80,(H+60-o.y)/120))*out;c.drawImage(sprite(o.ch),o.x+Math.sin(o.ph)*o.sw-s/2,o.y-s/2,s,s);}
     c.globalAlpha=1;for(i=0;i<bubbles.length;i++)drawBubble(bubbles[i],out);

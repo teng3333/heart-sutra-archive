@@ -103,10 +103,11 @@ var gc=env.gc,gx=env.gx,x2=gx.getContext('2d'),reduce=env.reduce,CFG=env.cfg;
 function cl(x){return Math.max(0,Math.min(1,x));}
 function ease(x){x=cl(x);return x*x*(3-2*x);}
 var sbs=false,crossView=false,dep=1.6,S=0,AR=1,PT=0,P6=1,P7=1,P8=1,GDS=CFG.glyphDissolve;
+var cool=false;   /* 青だけで描く曲か(config.js の winners) */
 var glyph=null,gsh=null,gel=null,parts=null,hzI=null,GSZ=CFG.glyphSize;   /* 字の大きさ(画面幅に対する割合)。以前は0.66 */
 /* seed=曲の番号, el=[木,火,土,金,水] 各0..1(無ければ試作の仮の決め方) */
 function setGlyph(seed,el){gel=el||elFor(seed);glyph=makeGlyph(seed,gel);gsh=glyphShapes(glyph);parts=null;
-(env.marks||[]).forEach(function(cv){var c=cv.getContext('2d');c.clearRect(0,0,120,120);drawGlyph(c,gsh,60,63,92,'#d8b46a',null);});}   /* クレジットに添える、曲の字の小さな印 */
+(env.marks||[]).forEach(function(cv){var c=cv.getContext('2d');c.clearRect(0,0,120,120);drawGlyph(c,gsh,60,63,92,cool?'#9cc4f5':'#d8b46a',null);});}   /* クレジットに添える、曲の字の小さな印 */
 /* 曼荼羅の光を粒に分け、字の形へ集める。粒の色は曼荼羅の色をそのまま受け継ぐ */
 function makeParts(){
 var sz=150,c=document.createElement('canvas');c.width=c.height=sz;var x=c.getContext('2d');
@@ -114,11 +115,11 @@ var src=[],tg=[],k,px,py,i;
 var ar=sbs?1:AR,sw=PT?sz:Math.round(sz*ar),shh=PT?Math.round(sz*ar):sz;c.width=sw;c.height=shh;   /* 縦長(PT)なら縦に広く取る。縦長は、シェーダーの中で横長の絵を90度回して描いている(Vt) */   /* 横長なら、画面全体から粉を取る。座標は正方形を基準にそろえる(横へはみ出してよい) */
 try{var q0=Math.min(gc.width,gc.height),sq=!sbs&&!(AR>1);x.drawImage(gc,sq?(gc.width-q0)/2:0,sq?(gc.height-q0)/2:0,sbs?gc.height:(sq?q0:gc.width),sq?q0:gc.height,0,0,sw,shh);var pix=x.getImageData(0,0,sw,shh).data;
 for(py=2;py<shh-2;py+=2)for(px=2;px<sw-2;px+=2){k=(py*sw+px)*4;if(pix[k]*.3+pix[k+1]*.55+pix[k+2]*.15>38)src.push([PT?px/sw:.5+(px/sw-.5)*ar,PT?.5+(py/shh-.5)*ar:py/shh,pix[k],pix[k+1],pix[k+2]]);}}catch(e){}
-if(src.length<50){src=[];for(i=0;i<500;i++){var aa=i*2.39996,rr=Math.sqrt((i+.5)/500)*.45;src.push([.5+Math.cos(aa)*rr,.5+Math.sin(aa)*rr,216,180,106]);}}
+if(src.length<50){src=[];for(i=0;i<500;i++){var aa=i*2.39996,rr=Math.sqrt((i+.5)/500)*.45;src.push([.5+Math.cos(aa)*rr,.5+Math.sin(aa)*rr,cool?124:216,cool?168:180,cool?240:106]);}}
 x.clearRect(0,0,sz,sz);drawGlyph(x,gsh,sz/2,sz*.52,sz*GSZ,'#fff');var mk=x.getImageData(0,0,sz,sz).data;
 for(py=0;py<sz;py++)for(px=0;px<sz;px++){if(mk[(py*sz+px)*4+3]>110)tg.push([px/sz,py/sz]);}
 if(!tg.length)tg=[[.5,.5]];
-hzI=[.024,.068].map(function(bl){var hc=document.createElement('canvas');hc.width=hc.height=240;var hx=hc.getContext('2d');hx.shadowColor='rgba(248,212,146,1)';hx.shadowBlur=240*bl;hx.shadowOffsetX=1000;
+hzI=[.024,.068].map(function(bl){var hc=document.createElement('canvas');hc.width=hc.height=240;var hx=hc.getContext('2d');hx.shadowColor=cool?'rgba(150,190,255,1)':'rgba(248,212,146,1)';hx.shadowBlur=240*bl;hx.shadowOffsetX=1000;
 drawGlyph(hx,gsh,120-1000,240*.52,240*GSZ,'#000',null);drawGlyph(hx,gsh,120-1000,240*.52,240*GSZ,'#000',null);return hc;});
 var n=S<CFG.partsSmallBelow?CFG.partsSmall:CFG.partsLarge;parts=[];   /* 粉の量: 以前の約1.5倍。字が小さくなった分、字の面積あたりでは約3.4倍の密度になる */
 for(i=0;i<n;i++){var o=src[Math.floor(Math.random()*src.length)],t=tg[Math.floor(Math.random()*tg.length)],va=Math.random()*TAU,vs=.12+Math.random()*.55;
@@ -142,7 +143,7 @@ if(!reduce){var dx=x-.5,dy=y-.5,a=q.sp*1.5*Math.sin(Math.PI*s)*(1-s*.4),ca=Math.
 var tp=tS>0?cl((tS-q.d*.9)/.7):0;
 if(tp>0){var e=tp*tp*(3-2*tp)*.55+tp*.45;                                                                                                 /* 粉へ還る: 弾け飛ばず、一粒ずつ時間差でほどけ、漂いながら薄れる */
 x+=q.vx*.42*e+.012*Math.sin(tp*5+q.z*9)*e;y+=q.vy*.42*e-.035*e;}
-var m=s*.75,cr=q.r+(240-q.r)*m,cg=q.g+(206-q.g)*m,cb=q.b+(140-q.b)*m,op=(.5+.3*s)*ease(tC/.22)*(1-ease((tp-.2)/.8));
+var m=s*.75,cr=q.r+((cool?170:240)-q.r)*m,cg=q.g+((cool?205:206)-q.g)*m,cb=q.b+((cool?255:140)-q.b)*m,op=(.5+.3*s)*ease(tC/.22)*(1-ease((tp-.2)/.8));
 if(op<=.01)continue;var z=q.z*u*(1.5-.6*s)*(1+.5*tp);
 x2.fillStyle='rgba('+(cr|0)+','+(cg|0)+','+(cb|0)+','+op.toFixed(3)+')';x2.fillRect(x*w-z/2,y*w-z/2,z,z);}
 /* 字は、にじみ → 輪郭の順に、ゆっくり浮かぶ。消える時は逆に、輪郭 → にじみの順に薄れる */
@@ -150,10 +151,11 @@ var hz=ease((tC-.3)/.5)*(1-ease((tS-.12)/.6)),co=ease((tC-.62)/.38)*(1-ease(tS/.
 var tight=ease((tC-.4)/.6)*(1-ease(tS/.6));haze(hz*.75*(1-.55*tight),1);haze(hz*.8*tight,0);   /* 広いにじみから締まったにじみへ。消える時は逆に、広がりながら薄れる */
 if(co>0){x2.globalCompositeOperation='source-over';x2.globalAlpha=co;var pb=1+.012*B;
 drawGlyph(x2,gsh,w/2,w*.52,R*pb,'rgba(3,4,9,.6)',{c:'rgba(2,3,8,.95)',px:w*.04});   /* 曼荼羅の上でも読めるよう、字の背を暗く沈める */
-drawGlyph(x2,gsh,w/2,w*.52,R*pb,'rgba(243,214,150,1)',{c:'rgba(255,186,96,.85)',px:w*.024});
-drawGlyph(x2,gsh,w/2,w*.52,R*pb,'#fbeccb',null);x2.globalAlpha=1;}
+drawGlyph(x2,gsh,w/2,w*.52,R*pb,cool?'rgba(176,208,255,1)':'rgba(243,214,150,1)',{c:cool?'rgba(110,160,245,.85)':'rgba(255,186,96,.85)',px:w*.024});
+drawGlyph(x2,gsh,w/2,w*.52,R*pb,cool?'#e2eeff':'#fbeccb',null);x2.globalAlpha=1;}
 x2.restore();});}
 return {setGlyph:setGlyph,
+set cool(v){cool=!!v;},
 clear:function(){parts=null;},
 /* p=曲の進行(0..1), B=鼓動, t=物語の区切りと画面の状態 */
 layer:function(p,B,t){P6=t.P6;P7=t.P7;P8=t.P8;S=t.S;AR=t.AR;PT=t.PT||0;sbs=t.sbs;crossView=t.crossView;dep=t.dep;glyphLayer(p,B);},

@@ -93,10 +93,12 @@ function seedOf(t){
 }
 /* 華やかな色にする曲か。曲のジャンルの組(genre_group)が、config.js の popGroups にあるかで決める */
 function isPop(t){var g=M.CFG.popGroups||[];return !!M.CFG.pop||(!!t&&typeof t.genre_group==='string'&&g.indexOf(t.genre_group)>=0);}
+/* 受賞曲の演出の名前('muga' など)。config.js の winners に番号がある曲だけ。無ければ '' */
+function winnerOf(t){var w=M.CFG.winners||{};return (t&&t.id!=null&&w[String(Number(t.id))])||'';}
 function pushTrack(){
   if(!engine)return;
   var t=cur||{};
-  engine.setTrack(seedOf(t),t.title||'',t.artist_name||'',t.five_elements||null,isPop(t));
+  engine.setTrack(seedOf(t),t.title||'',t.artist_name||'',t.five_elements||null,isPop(t),!!winnerOf(t));
   /* 曲の情報に、前もって計算された小さな下読み(mandala)があれば、それに合わせて動く。
      無い・読めない・おかしい時は何もしない(=擬似の拍)。曲の別取得も解読もしない */
   usedStored=false;
@@ -398,6 +400,7 @@ window.__ogsMandala={
   paintShot:paintShot,paintLive:paintLive,
   beginRec:beginRec,endRec:endRec,paintRec:paintRec,   // 動画の録画(正方形・横長)
   get on(){return on;},
+  get winner(){return on&&engine?winnerOf(cur):'';},   // 受賞曲の演出の名前(ochiji.js が見る)
   get chapter(){return on&&engine?engine.names[engine.chapter()]:null;},
   get info(){return on&&engine?{glyph:engine.glyphCode,el:engine.glyphEl,scale:engine.scale,state:engine.state}:null;},
   /* 確認用: 次の1コマでわざとエラーを起こす(曲が止まらず既存の背景へ戻ることを確かめる) */

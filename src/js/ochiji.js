@@ -49,13 +49,22 @@ function drawBubble(b,al){
   c.beginPath();c.arc(rx*.42,ry*.48,Math.max(.6,r*.09),0,TAU);c.fillStyle='rgba(235,245,255,.55)';c.fill();
   c.restore();
 }
-/* 墨: 真ん中の一滴から広がり、lv=1 で画面全体が真っ暗 */
+/* 墨: 真ん中の一滴から広がり、lv=1 で画面全体が真っ暗。
+   縁のぼけた大きな面なので、縦横1/4の小さな絵に描いてから引き伸ばす(画面いっぱいのぼかしを何枚も重ねると重い) */
+var ink=document.createElement('canvas'),ix=ink.getContext('2d');
 function drawInk(lv,al,now){
-  var R=4+Math.sqrt(W*W+H*H)*.62*Math.pow(lv,1.35),cx=W/2,cy=H/2,i,g;
-  for(i=0;i<8;i++){var an=i*TAU/8+now*.00005*(i%2?1:-1),rr=i?R*(.6+.22*Math.sin(i*2.7)):R,x=cx+(i?Math.cos(an)*R*.38:0),y=cy+(i?Math.sin(an)*R*.38:0);
-    g=c.createRadialGradient(x,y,rr*.55,x,y,rr);g.addColorStop(0,'rgba(1,2,7,'+.99*al+')');g.addColorStop(.8,'rgba(2,4,10,'+.95*al+')');g.addColorStop(1,'rgba(2,4,10,0)');
-    c.fillStyle=g;c.beginPath();c.arc(x,y,rr,0,TAU);c.fill();}
-  if(lv>.9){c.fillStyle='rgba(1,2,7,'+al*sm(lv,.9,1)+')';c.fillRect(0,0,W,H);}
+  c.globalAlpha=al;
+  if(lv<1){
+    var iw=Math.ceil(W/4),ih=Math.ceil(H/4);if(ink.width!==iw||ink.height!==ih){ink.width=iw;ink.height=ih;}
+    ix.setTransform(1,0,0,1,0,0);ix.clearRect(0,0,iw,ih);ix.setTransform(.25,0,0,.25,0,0);
+    var R=4+Math.sqrt(W*W+H*H)*.62*Math.pow(lv,1.35),cx=W/2,cy=H/2,i,g;
+    for(i=0;i<8;i++){var an=i*TAU/8+now*.00005*(i%2?1:-1),rr=i?R*(.6+.22*Math.sin(i*2.7)):R,x=cx+(i?Math.cos(an)*R*.38:0),y=cy+(i?Math.sin(an)*R*.38:0);
+      g=ix.createRadialGradient(x,y,rr*.55,x,y,rr);g.addColorStop(0,'rgba(1,2,7,.99)');g.addColorStop(.8,'rgba(2,4,10,.95)');g.addColorStop(1,'rgba(2,4,10,0)');
+      ix.fillStyle=g;ix.beginPath();ix.arc(x,y,rr,0,TAU);ix.fill();}
+    c.drawImage(ink,0,0,iw*4,ih*4);
+  }
+  if(lv>.9){c.fillStyle='rgba(1,2,7,'+sm(lv,.9,1)+')';c.fillRect(0,0,W,H);}
+  c.globalAlpha=1;
 }
 function drawSun(p,al,now){
   var vis=sm(p,.08,.2)*al;if(vis<=0)return;

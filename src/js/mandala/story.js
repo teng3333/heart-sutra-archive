@@ -31,7 +31,8 @@ var PALS=CFG.palettes.map(function(P){return {n:P.n,c:P.c.slice(),bg:P.bg,heat:P
    ポップかどうかは、曲のジャンルの組で決める(index.js が config.js の popGroups と見比べて、setTrack に渡す) */
 var popOn=!!CFG.pop;   /* いまの曲を華やかな色にするか。setTrack で曲ごとに決まる */
 function popNow(){return popOn;}
-function palFor(level,rf){var e=elIn;if(e){if(!FAMP){FAMP=[[],[],[],[],[]];PALS.forEach(function(P){if(P.fam!=null)FAMP[P.fam].push(P);});}var sc=e.map(function(v,i){return v/Math.pow(FMEAN[i],1.6);}),o=[0,1,2,3,4].sort(function(a,b){return sc[b]-sc[a];}),F=FAMP[o[0]],P=F[Math.floor(rf()*F.length)];if(!(sc[o[1]]>=0.6*sc[o[0]]))return P;var A=FAMP[o[1]],Q=A[Math.floor(rf()*A.length)];return {n:P.n,mix:Q.n,c:[P.c[0],P.c[1],Q.c[Math.floor(rf()*3)],P.c[3],P.c[4]],bg:P.bg,heat:P.heat,fam:P.fam};}var pop=popNow(),l=PALS.filter(function(P){return (P.fam==null||P.fam===4)&&(pop?P.heat===2:P.heat<=1);});return l[Math.floor(rf()*l.length)];}var FAMP=null,FMEAN=CFG.fiveMean;/* 五行のある曲: 全曲の平均(FMEAN、2026-12-02 の187曲)よりいちばん飛び出している行の型から選び、二番目に飛び出している行が近ければ(6割以上)、その型の色を1つ混ぜる。無い曲は、これまでどおり温度で選ぶ */
+var coolOn=false,COOL=(CFG.coolPalettes||[]).map(function(P){return {n:P.n,c:P.c.map(hx),bg:hx(P.bg)};});   /* 青だけで描く曲(config.js の winners)の配色。setTrack で曲ごとに決まる */
+function palFor(level,rf){if(coolOn&&COOL.length)return COOL[Math.floor(rf()*COOL.length)];var e=elIn;if(e){if(!FAMP){FAMP=[[],[],[],[],[]];PALS.forEach(function(P){if(P.fam!=null)FAMP[P.fam].push(P);});}var sc=e.map(function(v,i){return v/Math.pow(FMEAN[i],1.6);}),o=[0,1,2,3,4].sort(function(a,b){return sc[b]-sc[a];}),F=FAMP[o[0]],P=F[Math.floor(rf()*F.length)];if(!(sc[o[1]]>=0.6*sc[o[0]]))return P;var A=FAMP[o[1]],Q=A[Math.floor(rf()*A.length)];return {n:P.n,mix:Q.n,c:[P.c[0],P.c[1],Q.c[Math.floor(rf()*3)],P.c[3],P.c[4]],bg:P.bg,heat:P.heat,fam:P.fam};}var pop=popNow(),l=PALS.filter(function(P){return (P.fam==null||P.fam===4)&&(pop?P.heat===2:P.heat<=1);});return l[Math.floor(rf()*l.length)];}var FAMP=null,FMEAN=CFG.fiveMean;/* 五行のある曲: 全曲の平均(FMEAN、2026-12-02 の187曲)よりいちばん飛び出している行の型から選び、二番目に飛び出している行が近ければ(6割以上)、その型の色を1つ混ぜる。無い曲は、これまでどおり温度で選ぶ */
 PALS.forEach(function(P){P.c=P.c.map(hx);P.bg=hx(P.bg);});
 /* 結末の曼荼羅を組む。軸の数(1・3・4・5・6・8)、帯の幅、中心の厚み、間に入る小さな曼荼羅の有無まで、曲ごとに変わる。
    level=曲の勢い(0静か 1中間 2華やか)。静かな曲は軸が少なく、華やかな曲は軸が多い */
@@ -154,7 +155,7 @@ morph(i,1,false);M1[i*4]=F.N;if(pl)gn[i]=G0;hm[i]=pl?1:0;ht[i]=hm[i];pend[i]=0;
 rad[i]=sp.r2;an[i*2]=sp.r1===0?-1:sp.r1;an[i*2+1]=sp.r2;al[i]=sp.wing?0:1;   /* 両脇の曼荼羅は、正方形の画像には写さない(半分切れて写るため) */
 CUP[i*2]=sp.cx;CUP[i*2+1]=sp.cy;rr0[i]=upR(rrA[i],F.N);avA[i]=upA(F.N);}
 CA.set(TA);CB.set(TB);CC.set(TC);
-gl.uniform1f(U.Sb,0);gl.uniform1f(U.Ey,0);gl.uniform1f(U.B,0);gl.uniform1fv(U.Bm,ZERO);gl.uniform1f(U.P,4);gl.uniform1f(U.Fn,1);gl.uniform1f(U.Md,1);gl.uniform2f(U.Bw,0,0);gl.uniform2f(U.Gd,0,0);
+gl.uniform1f(U.Cl,coolOn?1:0);gl.uniform1f(U.Sb,0);gl.uniform1f(U.Ey,0);gl.uniform1f(U.B,0);gl.uniform1fv(U.Bm,ZERO);gl.uniform1f(U.P,4);gl.uniform1f(U.Fn,1);gl.uniform1f(U.Md,1);gl.uniform2f(U.Bw,0,0);gl.uniform2f(U.Gd,0,0);
 gl.uniform1f(U.Z,Z3);gl.uniform1f(U.W,0);gl.uniform1f(U.O,0);gl.uniform1f(U.Pt,0);gl.uniform1f(U.Fv,1);gl.uniform1f(U.Ac,1);gl.uniform4fv(U.Wp,new Float32Array(48));
 gl.uniform1fv(U.Rr,rr0);gl.uniform1fv(U.Pr,pr0);gl.uniform1fv(U.Av,avA);gl.uniform2fv(U.C,CUP);gl.uniform2fv(U.An,an);gl.uniform1fv(U.A,al);gl.uniform1fv(U.G,gn);gl.uniform1fv(U.H,hm);gl.uniform1fv(U.Pf,PF);gl.uniform1fv(U.Dz,DZ);
 gl.uniform4fv(U.M1,M1);gl.uniform4fv(U.M2,M2);gl.uniform4fv(U.M3,M3);gl.uniform3fv(U.Ca,CA);gl.uniform3fv(U.Cb,CB);gl.uniform3fv(U.Cc,CC);
@@ -470,7 +471,7 @@ if(tw>0&&tw<1&&!reduce){env=tw<0.22?ease(tw/0.22):1-ease((tw-0.22)/0.78);bwx=tw*
 if(tw>0){if(tw<1&&!reduce){gdA=ease(tw/0.12);gdF=(tw*1.25-0.04)*RM;}else{gdA=ease(tw);gdF=2;}}
 for(i=0;i<NM;i++)BMF[i]+=env*1.3+(pulseOn?pul[i]:0);BmU=BMF;Bu=B+env*2.2;
 Md=(1-0.45*ease((pr2-P6)/(P7-P6)))*(1-ease((pr2-(P7-0.006))/0.02));}   /* 字が現れるにつれて沈み、そのあと消える */
-gl.uniform2f(U.R,gc.width,gc.height);gl.uniform1f(U.Sb,sbs?1:0);gl.uniform1f(U.Ey,sbs?(crossView?-1:1)*0.009*dep:0);gl.uniform1fv(U.Dz,DZ);gl.uniform1f(U.Z,Z);gl.uniform1f(U.T,T);gl.uniform1f(U.B,Bu);gl.uniform1f(U.P,Pu);gl.uniform1f(U.Md,Md);gl.uniform2f(U.Bw,bwx,bwy);gl.uniform2f(U.Gd,gdA,gdF);SK+=vd*(reduce?0.25:1);
+gl.uniform1f(U.Cl,coolOn?1:0);gl.uniform2f(U.R,gc.width,gc.height);gl.uniform1f(U.Sb,sbs?1:0);gl.uniform1f(U.Ey,sbs?(crossView?-1:1)*0.009*dep:0);gl.uniform1fv(U.Dz,DZ);gl.uniform1f(U.Z,Z);gl.uniform1f(U.T,T);gl.uniform1f(U.B,Bu);gl.uniform1f(U.P,Pu);gl.uniform1f(U.Md,Md);gl.uniform2f(U.Bw,bwx,bwy);gl.uniform2f(U.Gd,gdA,gdF);SK+=vd*(reduce?0.25:1);
 /* 星の動き。おまかせでは物語に合わせて変える: 始まりは奥から手前へ、生成は場面が変わるたびに横と縦を入れ替え、秩序へは縦、
    曼荼羅と大波は奥から手前へ(大波は速く)、一字は横へ静かに、終わりの無は手前から奥へ遠ざかる。切り替えはゆっくり混ぜる */
 var stMode='a',stVel=[0,0,0],chS=chapter();
@@ -514,7 +515,7 @@ x.drawImage(gc,0,0,W,W);
 gc.width=ow;gc.height=oh;gl.viewport(0,0,ow,oh);
 return cv;},
 /* 曲が替わった: 無から始め直す。seed=曲の番号, pop=華やかな色にするか(省くと config.js の pop) */
-setTrack:function(seed,title,artist,five,pop){popOn=pop===undefined?!!CFG.pop:!!pop;resetAll();pre=null;buf=null;cutLog=[];lastHT=0;fitStory();elIn=elFrom(five);newSeed(seed);lastStage=0;prog=0;setCredit(title,artist);crOn=false;if(host.credit)host.credit.classList.remove('on');},
+setTrack:function(seed,title,artist,five,pop,cool){coolOn=!!cool;GL.cool=coolOn;popOn=pop===undefined?!!CFG.pop:!!pop;resetAll();pre=null;buf=null;cutLog=[];lastHT=0;fitStory();elIn=elFrom(five);newSeed(seed);lastStage=0;prog=0;setCredit(title,artist);crOn=false;if(host.credit)host.credit.classList.remove('on');},
 resetClock:function(ts){last=ts;},
 /* 曲の下読みの結果を渡す(null で外す)。now=いまの再生位置(秒)。届いたその場で、章の区切りと読む位置を合わせ直す */
 setAnalysis:function(a,now){pre=a||null;buf=pre?{}:null;cutLog=[];barN=0;fitStory();lastHT=now>=0?now:0;if(pre)syncPointers(lastHT-CFG.latency);},

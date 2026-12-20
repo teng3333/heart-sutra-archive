@@ -2,7 +2,7 @@
    どの曲に何を出すかは src/js/mandala/config.js の winners。曼荼羅が入の間だけ動く。
      muga    優勝「無我落チル」: 「無」「我」が降る(少ない→多い)。曲の6割で真ん中に墨が一滴落ち、広がって真っ暗になる。
              「秩序へ」に入ると墨が引いて、曼荼羅が現れる
-     awa     準優勝「Save me, let me sink」: 泡だけ。ぽつりぽつり → 多く
+     awa     準優勝「Save me, let me sink」: 泡。ぽつりぽつり → 多く。曲の後半から般若心経の字が降り始め、だんだん増える
      akebono 第三位「未明」: 般若心経の字が少し降る。前半は小さな光の点、後半に大きくなり光線が加わる。「秩序へ」で消える
    大波から一字(梵字)へ移るところで、字と泡は薄れて消える。
    絵の濃さはすべて曲の進行(曼荼羅の state.prog と区切り P)から決めるので、一時停止・途中への移動でもずれない。
@@ -97,6 +97,7 @@ function frame(now){
       if(mode==='muga'&&Math.random()<(.8+15*Math.pow(p,1.6))*k*dt)addChar(Math.random()<.6?'無':'我',40,90,20,44);
       if(mode==='akebono'&&Math.random()<1.5*k*dt)addChar(SUTRA.charAt(Math.floor(Math.random()*SUTRA.length)),22,56,18,40);
       if(mode==='awa'&&Math.random()<(.25+6.5*Math.pow(p,1.4))*k*dt)addBubbles();
+      if(mode==='awa'&&p>=.5&&Math.random()<(.25+7*Math.pow((p-.5)/(P[5]-.5),1.6))*k*dt)addChar(SUTRA.charAt(Math.floor(Math.random()*SUTRA.length)),28,64,18,42);
     }
     for(i=0;i<parts.length;i++){o=parts[i];o.y+=o.vy*dt;o.ph+=.8*dt;}
     for(i=0;i<bubbles.length;i++){o=bubbles[i];o.y-=o.vy*dt;o.ph+=o.wf*dt;o.wob+=2.2*dt;}
